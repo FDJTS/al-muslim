@@ -65,13 +65,12 @@ jobs:
             helper="$GITHUB_WORKSPACE/node_modules/electron/dist/chrome-sandbox"
             test "$(realpath -e "$helper")" = "$helper"
             test -f "$helper"
-            archive="$(node --input-type=commonjs <<'NODE'
-            const { downloadArtifact } = require('@electron/get');
-            const { version } = require('./node_modules/electron/package.json');
-            const checksums = require('./node_modules/electron/checksums.json');
-            downloadArtifact({ version, artifactName: 'electron', checksums }).then(file => console.log(file));
-            NODE
-            )"
+            archive="$(node --input-type=commonjs -e '
+              const { downloadArtifact } = require("@electron/get");
+              const { version } = require("./node_modules/electron/package.json");
+              const checksums = require("./node_modules/electron/checksums.json");
+              downloadArtifact({ version, artifactName: "electron", checksums }).then(file => console.log(file));
+            ')"
             unzip -p "$archive" chrome-sandbox | cmp - "$helper"
             sudo chown root:root "$helper"
             trap 'sudo chmod 0755 "$helper"' EXIT

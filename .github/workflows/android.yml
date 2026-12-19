@@ -296,7 +296,8 @@ jobs:
 
   release:
     name: Create a draft for human review
-    if: github.ref_type == 'tag'
+    # RC1 has a multi-platform draft. Never create a second Android-only release for it.
+    if: github.ref_type == 'tag' && github.ref_name != 'v3.0.0-rc.1'
     needs: upgrade
     runs-on: ubuntu-24.04
     permissions:
