@@ -6,6 +6,7 @@ import android.app.Instrumentation;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.view.View;
+import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
@@ -40,9 +41,23 @@ public class NativeSmokeTest {
         fail("Timed out waiting for " + condition);
     }
 
-    private void capture(String name) throws Exception {
+    private void capture(ActivityScenario<MainActivity> scenario, String name) throws Exception {
+        // DOM queries can succeed while the compositor still displays the previous page.
+        await(scenario, "document.fonts.status === 'loaded' && Array.from(document.images).every(i => i.complete || i.loading === 'lazy')");
+        CompletableFuture<Boolean> painted = new CompletableFuture<>();
+        scenario.onActivity(activity -> {
+            WebView webView = activity.getBridge().getWebView();
+            webView.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long id) {
+                    webView.invalidate();
+                    webView.postOnAnimation(() -> webView.postOnAnimation(() -> painted.complete(true)));
+                }
+            });
+        });
+        painted.get(15, TimeUnit.SECONDS);
         instrumentation.waitForIdleSync();
-        SystemClock.sleep(400);
+        // Allow the emulator display to present the rendered surface over software graphics.
+        SystemClock.sleep(2200);
         Bitmap screen = instrumentation.getUiAutomation().takeScreenshot();
         assertNotNull(screen);
         File directory = new File(instrumentation.getTargetContext().getFilesDir(), "screenshots");
@@ -72,7 +87,7 @@ public class NativeSmokeTest {
                 });
                 """);
             await(scenario, "document.documentElement.dir==='rtl' && document.body.innerText.includes('القاهرة') && document.querySelector('time')");
-            capture("home");
+            capture(scenario, "home");
             long deadline = SystemClock.elapsedRealtime() + 10000;
             while (SystemClock.elapsedRealtime() < deadline) {
                 WidgetData current = WidgetData.parse(WidgetStore.load(instrumentation.getTargetContext()));
@@ -108,10 +123,10 @@ public class NativeSmokeTest {
             });
             evaluate(scenario, "location.hash='/quran/1'");
             await(scenario, "document.body.innerText.normalize('NFD').replace(/\\p{M}/gu,'').replace(/ٱ/g,'ا').includes('الحمد')");
-            capture("quran");
+            capture(scenario, "quran");
             evaluate(scenario, "location.hash='/qiblah'");
             await(scenario, "document.body.innerText.includes('°')");
-            capture("qiblah");
+            capture(scenario, "qiblah");
         }
     }
 }

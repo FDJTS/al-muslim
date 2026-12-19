@@ -184,12 +184,20 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v4-signing-enabled false --out "$base.apk" unsigned/input.apk
           cert="$("$apksigner" verify --print-certs "$base.apk")"
-          grep -Fxi "Signer #1 certificate SHA-256 digest: $EXPECTED" <<< "$cert"
+          # Build tools may print "V2 Signer:" or "Signer #1". Compare the
+          # complete certificate digest for every scheme and reject extra keys.
+          fingerprints="$(awk '/certificate SHA-256 digest: / {print tolower($NF)}' <<< "$cert" | sort -u)"
+          if [[ "$fingerprints" != "$EXPECTED" ]]; then
+            echo "::error::APK signing certificate does not match the original release"
+            exit 1
+          fi
+          echo "Verified APK signing certificate SHA-256: $EXPECTED"
           jarsigner -keystore "$key" -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD \
             -signedjar "$base.aab" unsigned/input.aab "$ANDROID_KEY_ALIAS"
           jarsigner -verify "$base.aab"
-          fingerprint="$(keytool -J-Duser.language=en -printcert -jarfile "$base.aab" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr A-F a-f)"
+          fingerprint="$(keytool -J-Duser.language=en -printcert -jarfile "$base.aab" | awk '/SHA256:/{print $2}' | tr -d ':' | tr A-F a-f | sort -u)"
           test "$fingerprint" = "$EXPECTED"
+          echo "Verified app bundle signing certificate SHA-256: $EXPECTED"
           cp unsigned/npm.cdx.json "$base.npm.cdx.json"
           cd release
           sha256sum -- al-muslim-* > SHA256SUMS

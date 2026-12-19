@@ -1,12 +1,12 @@
 # Release checklist for v3.0.0-rc.1
 
-**Hold for human review.** Do not merge to main, publish Pages, publish a release, submit to a store, or promote a candidate without explicit owner approval. The candidate branch stages files in Actions. Only the separate version-tag path can create an Android draft. This checklist describes gates still to verify. It records no approvals.
+**Scope of approval on 19 December 2026.** The owner approved the merge into main, publishing the 3.0.0-rc.1 prerelease and updating Pages once tests pass. Stable publication, store submission and later promotions require separate approval. The RC workflow stages the packages without publishing. The separate tag-only workflow skips the existing RC1 draft.
 
 ## Review bundle
 
 The [candidate workflow](../.github/workflows/android.yml) starts on pushes to `development/v3.0.0-rc.1`. It reuses the web checks and the desktop build matrix. The Android signing job accepts the owner's push to that exact ref in `fut0r/al-muslim` and matching owner reruns. It also requires approval when configured in the protected environment. No checkout, npm commands or Gradle tasks run in the job that handles the keystore. Both Android packages must match the original signing certificate.
 
-After the emulator upgrade, web tests and desktop builds succeed, download the `al-muslim-v3.0.0-rc.1-draft` artifact from that run. Confirm the commit in `notes.md`. Run `sha256sum --check --strict SHA256SUMS` inside `release/` and compare the provenance against that workflow and commit. The directory contains the signed APK and AAB, eight desktop packages, four npm inventories and the checksum list. Desktop packages are for internal review and lack trusted distribution signatures. The unsigned F-Droid build, isolated debug APK and screenshots stay in separate Actions artifacts.
+After the emulator upgrade, web tests and desktop builds succeed, download the `al-muslim-v3.0.0-rc.1-draft` artifact from that run. Confirm the commit in `notes.md`. Run `sha256sum --check --strict SHA256SUMS` inside `release/` and compare the provenance against that workflow and commit. The directory contains the signed APK and AAB, eight desktop packages, four npm inventories and the checksum list. Desktop packages are for prerelease testing and lack trusted distribution signatures. The unsigned F-Droid build, isolated debug APK and screenshots stay in separate Actions artifacts.
 
 For the owner's GitHub draft, select the exact build commit and mark it as a pre-release. Use `notes.md` as the description and the files in `release/` as individual assets. Keep the draft private. Replace unsigned desktop packages with reviewed signed builds and regenerate checksums before considering public distribution. Check for an existing draft before creating a version tag.
 
