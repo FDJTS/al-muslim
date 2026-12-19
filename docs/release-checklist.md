@@ -20,6 +20,17 @@
 
 ## Review and delivery
 
+Use the same reviewed commit for the signed Desktop run and the Android run. Verify the GitHub attestations, workflow identities, source revision and native signing identities before extraction. Keep the four unzipped artifact directories in an otherwise empty input directory named `verified`. Preserve their names `desktop-windows-2025`, `desktop-macos-26`, `desktop-ubuntu-24.04` and `al-muslim-android-signed`. Set `DESKTOP_UPDATE_PUBLIC_KEY` from the owner's trusted SPKI value. Run from a clean checkout.
+
+```sh
+npm run desktop:compile
+node --test scripts/test-assemble-release.mjs
+node scripts/assemble-release.mjs verified release-3.0.0
+(cd release-3.0.0 && sha256sum --check --strict SHA256SUMS)
+```
+
+The [offline assembler](../scripts/assemble-release.mjs) checks all four input inventories, manifests, installer sidecars and Ed25519 signatures. It refuses an existing output or unexpected entries. The new manifest covers 30 files and supersedes the Android-only checksum list in the private draft. Review it before attaching it. Assembly does not publish, verify native signing chains or create a new GitHub attestation for the combined manifest.
+
 - [ ] After authorization to tag the reviewed commit, verify the Android workflow’s private draft for `v3.0.0`. The [preview staging workflow](../.github/workflows/stage-preview.yml) is specific to RC1. Collect signed desktop outputs separately. Keep every package with its checksum, applicable signature and inventory.
 - [ ] Check each SHA-256 manifest with `sha256sum --check --strict MANIFEST`. For files with [artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations), run `gh attestation verify FILE --repo fut0r/al-muslim` and inspect the workflow and commit. Review CycloneDX scope. Android covers production npm dependencies and desktop includes npm build tools. These inventories omit parts of Chromium, Maven and Swift.
 - [ ] Check filenames, sizes, architecture, requirements, bilingual notes, screenshots, known issues and install steps. Inspect the website preview for private data and check links against the actual files.

@@ -25,23 +25,62 @@ function Test-DistributionSignature($File) {
         throw "Missing trusted timestamped Authenticode signature on $File"
     }
 }
+# MainWindowHandle only finds visible windows. Keep the VM launch hidden and
+# send WM_CLOSE only to the titled Electron window belonging to this launch.
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class InstalledAppWindow {
+    private delegate bool Visit(IntPtr hwnd, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Visit callback, IntPtr arg);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder name, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int length);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr w, IntPtr l);
+    public static IntPtr Find(int pid) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, _) => {
+            uint owner;
+            GetWindowThreadProcessId(h, out owner);
+            if (owner != pid) return true;
+            var type = new StringBuilder(128);
+            var title = new StringBuilder(512);
+            GetClassName(h, type, type.Capacity);
+            GetWindowText(h, title, title.Capacity);
+            if (type.ToString() != "Chrome_WidgetWin_1" || title.Length == 0) return true;
+            found = h;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static bool Close(int pid, IntPtr window) {
+        return window != IntPtr.Zero && Find(pid) == window &&
+            PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+'@
+
 function Test-InstalledLaunch {
     $process = Start-Process -FilePath $app -ArgumentList "--user-data-dir=`"$profileDir`"" -WindowStyle Hidden -PassThru
     $deadline = [DateTime]::UtcNow.AddSeconds(40)
-    while (!$process.HasExited -and !$process.MainWindowHandle -and [DateTime]::UtcNow -lt $deadline) {
+    $window = [IntPtr]::Zero
+    while (!$process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+        $window = [InstalledAppWindow]::Find($process.Id)
+        if ($window -ne [IntPtr]::Zero) { break }
         Start-Sleep -Milliseconds 350
         $process.Refresh()
     }
-    if ($process.HasExited -or !$process.MainWindowHandle) { throw 'No installed window appeared.' }
+    if ($process.HasExited -or $window -eq [IntPtr]::Zero) { throw 'No installed window appeared.' }
     Start-Sleep -Seconds 2
     $process.Refresh()
-    Write-Output "Installed window $($process.MainWindowHandle) title '$($process.MainWindowTitle)'"
+    Write-Output "Found installed Electron window $window"
     if (!(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" |
           Where-Object { $_.CommandLine -match '--type=renderer' })) {
         throw 'An application window appeared without a renderer process.'
     }
     if (!$process.Responding) { throw 'Installed application failed to respond.' }
-    if (!$process.CloseMainWindow()) { throw 'Could not send a close request to the installed application.' }
+    if (![InstalledAppWindow]::Close($process.Id, $window)) { throw 'Could not send a close request to the installed application.' }
     if (!$process.WaitForExit(20000)) {
         $process.Refresh()
         throw "Installed app failed to exit within 20s. Window $($process.MainWindowHandle), profile saved $(Test-Path -LiteralPath $prefs)."
