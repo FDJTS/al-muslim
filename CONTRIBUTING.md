@@ -13,9 +13,8 @@ fixes and code are all welcome.
 
 1. **Privacy first.** No analytics, trackers, ads, accounts or third-party SDKs. No network
    requests for anything that can be done on the device.
-2. **Offline first.** Every feature must work without a connection. The one exception is streaming
-   recitations, which happens only when the user presses play and is stated plainly in the app.
-3. **Simple.** Prefer removing to adding. No dependency for something MUI or a few lines can do.
+2. **Offline first.** Local browsing and calculation must work after installation. Document network use, including streaming and optional desktop updates.
+3. **Simplicity.** Prefer semantic controls and reusable CSS modules. Justify dependencies and pin versions in both npm files.
 4. **Accessible.** Keyboard and screen-reader support, 44px touch targets, sufficient contrast,
    respect for reduced motion and large text. Never convey state by colour alone.
 5. **Arabic is a first-class language.** Every screen must work right-to-left.
@@ -23,7 +22,7 @@ fixes and code are all welcome.
 ## Development
 
 ```bash
-npm install
+npm ci
 npm run dev      # development server
 npm run check    # type-check, lint and unit tests — run this before opening a pull request
 ```
@@ -31,16 +30,14 @@ npm run check    # type-check, lint and unit tests — run this before opening a
 ## Code guidelines
 
 - TypeScript, strict mode. No `any`.
-- UI is built with MUI components and the theme in `src/theme`. Do not add another UI framework.
-- Icons are SVG only (`@mui/icons-material` or a custom `SvgIcon`). No emoji and no Unicode symbols
-  as interface icons.
+- Use the [design system](DESIGN_SYSTEM.md), CSS modules, Lucide icons and audited local SVGs. Test dark, light, AMOLED and parchment with Arabic and English. Use visible labels and logical CSS directions.
 - Keep the layers separate (see the project structure in the README):
   - `src/domain` is pure logic with unit tests. No React, no DOM, no storage.
   - `src/services` wraps browser and device APIs and handles their failures.
   - Components stay small and receive data through props or hooks.
-- User-facing text goes in `src/i18n/en.ts` and `src/i18n/ar.ts`. Both files must have the same
+- User-facing text goes in `src/i18n/en.ts` and `src/i18n/ar.ts`. Paired page copy can use the existing useCopy helper. Both dictionaries must have the same
   keys (a unit test checks this). Never apply letter-spacing to Arabic text.
-- Use relative units and the helpers in `src/theme/tokens.ts` for spacing and safe areas. No fixed
+- Use relative units and the helpers in `src/theme/design.css` for spacing and safe areas. No fixed
   screen sizes.
 - The landing page (`site/`) and the Android widgets take their colours from the same tokens. If
   you change a colour, update `android/app/src/main/res/values*/colors.xml` to match.
@@ -63,6 +60,10 @@ npm run check    # type-check, lint and unit tests — run this before opening a
 - Adhkar live in `src/data/adhkar.ts`. Each entry needs its source. Quranic passages reference
   surah and ayah numbers instead of repeating the text.
 - If you correct a text, cite a reliable printed or scholarly source in the pull request.
+
+## Candidate checks
+
+Run the [QA matrix](docs/qa-matrix.md). Attach screenshots from the tested system and identify emulated viewports. Never add release credentials or personal backups to a report. Read [the release gates](docs/release-checklist.md) before packaging.
 
 ## Pull requests
 

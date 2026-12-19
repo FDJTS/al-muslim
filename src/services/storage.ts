@@ -1,51 +1,49 @@
-/**
- * localStorage that never throws.
- *
- * Storage can be missing or blocked (private mode, embedded WebViews, quota).
- * In that case values live in memory for the session so the app keeps working.
- */
-const memory = new Map<string, string>();
+import { prepareUpgrade } from './upgrade';
 
-function resolveStorage(): Storage | null {
+// Every persistent store imports this module before reading its first value.
+// A failed snapshot permits reads but never overwrites the previous profile.
+function resolveStorage() {
+  let db: Storage | null = null;
   try {
-    const candidate = window.localStorage;
-    const probe = '__al_muslim_probe__';
-    candidate.setItem(probe, '1');
-    candidate.removeItem(probe);
-    return candidate;
+    db = window.localStorage;
+    prepareUpgrade(db);
+    return { db, writable: true };
   } catch {
-    return null;
+    return { db, writable: false };
   }
 }
+const backing = typeof window === 'undefined' ? { db: null, writable: false } : resolveStorage();
+const session = new Map<string, string | null>();
 
-const backing = typeof window === 'undefined' ? null : resolveStorage();
+function persist(key: string, value: string | null) {
+  if (backing.writable && backing.db) {
+    try {
+      if (value === null) backing.db.removeItem(key);
+      else backing.db.setItem(key, value);
+      return;
+    } catch {
+      backing.writable = false;
+    }
+  }
+  session.set(key, value);
+}
 
 export const storage = {
-  persistent: backing !== null,
-
+  get persistent() {
+    return backing.writable;
+  },
   get(key: string): string | null {
+    if (session.has(key)) return session.get(key) ?? null;
     try {
-      return backing ? backing.getItem(key) : (memory.get(key) ?? null);
+      return backing.db?.getItem(key) ?? null;
     } catch {
-      return memory.get(key) ?? null;
+      return null;
     }
   },
-
-  set(key: string, value: string): void {
-    memory.set(key, value);
-    try {
-      backing?.setItem(key, value);
-    } catch {
-      // Quota exceeded or storage revoked: the in-memory copy still serves this session.
-    }
+  set(key: string, value: string) {
+    persist(key, value);
   },
-
-  remove(key: string): void {
-    memory.delete(key);
-    try {
-      backing?.removeItem(key);
-    } catch {
-      // Nothing to do.
-    }
+  remove(key: string) {
+    persist(key, null);
   },
 };

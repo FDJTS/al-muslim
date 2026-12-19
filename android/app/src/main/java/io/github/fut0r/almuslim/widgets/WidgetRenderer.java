@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.SizeF;
+import android.util.TypedValue;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.StyleSpan;
@@ -17,12 +19,14 @@ import android.widget.RemoteViews;
 import io.github.fut0r.almuslim.MainActivity;
 import io.github.fut0r.almuslim.R;
 import java.util.Calendar;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Draws both home screen widgets from the stored schedule and arranges for
  * them to be redrawn when the next prayer begins or the day changes.
  */
-final class WidgetRenderer {
+public final class WidgetRenderer {
 
     static final String ACTION_REFRESH = "io.github.fut0r.almuslim.widgets.REFRESH";
 
@@ -38,7 +42,7 @@ final class WidgetRenderer {
 
     private WidgetRenderer() {}
 
-    static void updateAll(Context context) {
+    public static synchronized void updateAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
 
@@ -47,17 +51,42 @@ final class WidgetRenderer {
         WidgetData data = json == null ? null : WidgetData.parse(json);
 
         int[] nextIds = manager.getAppWidgetIds(new ComponentName(context, NextPrayerWidget.class));
-        if (nextIds.length > 0) manager.updateAppWidget(nextIds, nextPrayerViews(context, data, now));
+        updateSizes(manager, nextIds, 110, new int[] {48, 105, 120, 145},
+            h -> nextPrayerViews(context, data, now, h));
 
         int[] timesIds = manager.getAppWidgetIds(new ComponentName(context, PrayerTimesWidget.class));
-        if (timesIds.length > 0) manager.updateAppWidget(timesIds, prayerTimesViews(context, data, now));
+        updateSizes(manager, timesIds, 195, new int[] {110, 145, 170, 200},
+            h -> prayerTimesViews(context, data, now, h));
 
-        scheduleRefresh(context, nextIds.length + timesIds.length > 0 ? data : null, now);
+        boolean calendar = LibraryWidgets.render(context, manager, data, now);
+        boolean prayers = nextIds.length + timesIds.length > 0;
+        scheduleRefresh(context, prayers || calendar ? data : null, now, prayers);
     }
 
-    private static RemoteViews nextPrayerViews(Context context, WidgetData data, long now) {
+    interface Layout {
+        RemoteViews atHeight(int height);
+    }
+
+    /** Let Android 12+ choose the closest layout on rotation and resize. */
+    static void updateSizes(AppWidgetManager manager, int[] ids, int minWidth, int[] heights, Layout layout) {
+        if (ids.length == 0) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Map<SizeF, RemoteViews> variants = new LinkedHashMap<>();
+            for (int height : heights) variants.put(new SizeF(minWidth, height), layout.atHeight(height));
+            manager.updateAppWidget(ids, new RemoteViews(variants));
+        } else {
+            for (int id : ids) {
+                int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heights[0]);
+                manager.updateAppWidget(id, layout.atHeight(height));
+            }
+        }
+    }
+
+    static RemoteViews nextPrayerViews(Context context, WidgetData data, long now, int height) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_next_prayer);
-        views.setOnClickPendingIntent(android.R.id.background, launchApp(context));
+        views.setOnClickPendingIntent(android.R.id.background, launchApp(context, "/prayers"));
+        WidgetTheme theme = new WidgetTheme(context, views, data);
+        views.setTextColor(R.id.widget_message, theme.secondary);
 
         WidgetData.Prayer next = data == null ? null : data.nextPrayer(now);
         if (data == null || data.message != null || next == null) {
@@ -68,22 +97,37 @@ final class WidgetRenderer {
         applyDirection(views, data);
         views.setViewVisibility(R.id.widget_content, View.VISIBLE);
         views.setViewVisibility(R.id.widget_message, View.GONE);
-        if (data.labelNextPrayer != null) views.setTextViewText(R.id.widget_label, data.labelNextPrayer);
+        String label = data.nextLabel(next, now);
+        if (label != null) views.setTextViewText(R.id.widget_label, label);
+        views.setTextColor(R.id.widget_label, theme.secondary);
+        views.setTextColor(R.id.widget_prayer_name, theme.accent);
+        views.setTextColor(R.id.widget_countdown, theme.ink);
+        views.setTextColor(R.id.widget_prayer_time, theme.ink);
+        views.setTextColor(R.id.widget_location, theme.secondary);
+        views.setTextColor(R.id.widget_hijri, theme.secondary);
         views.setTextViewText(R.id.widget_prayer_name, next.name);
         views.setTextViewText(R.id.widget_prayer_time, next.time);
         views.setTextViewText(R.id.widget_location, data.location == null ? "" : data.location);
         WidgetData.Day today = data.today(now);
         views.setTextViewText(R.id.widget_hijri, today == null || today.hijri == null ? "" : today.hijri);
-        if (data.labelRemaining != null) views.setContentDescription(R.id.widget_countdown, data.labelRemaining);
+        boolean compact = height < 105;
+        views.setViewVisibility(R.id.widget_label, height < 120 ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_details, compact ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_hijri, height < 145 ? View.GONE : View.VISIBLE);
+        views.setTextViewTextSize(R.id.widget_prayer_name, TypedValue.COMPLEX_UNIT_SP, compact ? 13 : 18);
+        views.setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, compact ? 16 : 22);
+        if (label != null) views.setContentDescription(R.id.widget_prayer_name, label + " · " + next.name + " · " + next.time);
 
         // The system keeps this countdown ticking; the widget itself is not redrawn every second.
         showCountdown(views, R.id.widget_countdown, next.at, now);
         return views;
     }
 
-    private static RemoteViews prayerTimesViews(Context context, WidgetData data, long now) {
+    static RemoteViews prayerTimesViews(Context context, WidgetData data, long now, int height) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);
-        views.setOnClickPendingIntent(android.R.id.background, launchApp(context));
+        views.setOnClickPendingIntent(android.R.id.background, launchApp(context, "/prayers"));
+        WidgetTheme theme = new WidgetTheme(context, views, data);
+        views.setTextColor(R.id.widget_message, theme.secondary);
 
         WidgetData.Day today = data == null ? null : data.today(now);
         if (data == null || data.message != null || today == null) {
@@ -95,24 +139,30 @@ final class WidgetRenderer {
         views.setViewVisibility(R.id.widget_content, View.VISIBLE);
         views.setViewVisibility(R.id.widget_message, View.GONE);
         if (data.labelToday != null) views.setTextViewText(R.id.widget_label, data.labelToday);
+        views.setTextColor(R.id.widget_label, theme.secondary);
+        views.setTextColor(R.id.widget_date, theme.secondary);
+        views.setTextColor(R.id.widget_location, theme.secondary);
+        views.setTextColor(R.id.widget_next_name, theme.accent);
+        views.setTextColor(R.id.widget_countdown, theme.accent);
         views.setTextViewText(R.id.widget_date, today.hijri == null ? "" : today.hijri);
+        views.setViewVisibility(R.id.widget_first_header, height < 200 ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_second_header, height < 170 ? View.GONE : View.VISIBLE);
         views.setTextViewText(R.id.widget_location, data.location == null ? "" : data.location);
 
         WidgetData.Prayer next = data.nextPrayer(now);
         if (next == null) {
+            views.setChronometer(R.id.widget_countdown, 0, null, false);
             views.setViewVisibility(R.id.widget_next_name, View.GONE);
             views.setViewVisibility(R.id.widget_countdown, View.GONE);
         } else {
             views.setViewVisibility(R.id.widget_next_name, View.VISIBLE);
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE);
-            views.setTextViewText(R.id.widget_next_name, next.name);
-            if (data.labelRemaining != null) views.setContentDescription(R.id.widget_countdown, data.labelRemaining);
-            showCountdown(views, R.id.widget_countdown, next.at, now);
+            boolean tomorrow = !data.dateKey(now).equals(data.dateKey(next.at));
+            views.setTextViewText(R.id.widget_next_name, tomorrow && data.labelTomorrow != null
+                ? next.name + " · " + data.labelTomorrow : next.name);
+            if (height >= 170) showCountdown(views, R.id.widget_countdown, next.at, now);
+            else views.setChronometer(R.id.widget_countdown, 0, null, false);
         }
-
-        int primary = context.getColor(R.color.widget_text);
-        int secondary = context.getColor(R.color.widget_text_secondary);
-        int brand = context.getColor(R.color.brand);
 
         for (int i = 0; i < ROW_IDS.length; i++) {
             if (i >= today.prayers.size()) {
@@ -122,12 +172,14 @@ final class WidgetRenderer {
             WidgetData.Prayer prayer = today.prayers.get(i);
             boolean isNext = next != null && next.at == prayer.at;
             boolean muted = "sunrise".equals(prayer.id) || prayer.at <= now;
-            int color = isNext ? brand : muted ? secondary : primary;
+            int color = isNext ? theme.accent : muted ? theme.secondary : theme.ink;
 
             views.setViewVisibility(ROW_IDS[i], View.VISIBLE);
-            // A fresh layout has no row background. Setting resource 0 to clear one
-            // throws on some launchers, so the highlight is applied only to the next prayer.
-            if (isNext) views.setInt(ROW_IDS[i], "setBackgroundResource", R.drawable.widget_row_highlight);
+            // A launcher can reuse its layout. Reset the previous highlight explicitly.
+            views.setInt(ROW_IDS[i], "setBackgroundColor", isNext ? theme.wash : android.graphics.Color.TRANSPARENT);
+            int size = height < 145 ? 11 : 14;
+            views.setTextViewTextSize(NAME_IDS[i], TypedValue.COMPLEX_UNIT_SP, size);
+            views.setTextViewTextSize(TIME_IDS[i], TypedValue.COMPLEX_UNIT_SP, size);
             views.setTextViewText(NAME_IDS[i], isNext ? bold(prayer.name) : prayer.name);
             views.setTextViewText(TIME_IDS[i], isNext ? bold(prayer.time) : prayer.time);
             views.setTextColor(NAME_IDS[i], color);
@@ -143,6 +195,7 @@ final class WidgetRenderer {
     }
 
     private static void showMessage(Context context, RemoteViews views, WidgetData data) {
+        views.setChronometer(R.id.widget_countdown, 0, null, false);
         String message = context.getString(R.string.widget_open_app);
         if (data != null) {
             applyDirection(views, data);
@@ -155,7 +208,7 @@ final class WidgetRenderer {
     }
 
     /** The app's language can differ from the system's, so the direction comes from the app. */
-    private static void applyDirection(RemoteViews views, WidgetData data) {
+    static void applyDirection(RemoteViews views, WidgetData data) {
         views.setInt(
             android.R.id.background,
             "setLayoutDirection",
@@ -169,12 +222,14 @@ final class WidgetRenderer {
         return styled;
     }
 
-    private static PendingIntent launchApp(Context context) {
+    static PendingIntent launchApp(Context context, String path) {
         Intent intent = new Intent(context, MainActivity.class)
+            .setAction(PrayerWidgetsPlugin.SECTION)
+            .putExtra("path", path)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(
             context,
-            0,
+            path.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -194,13 +249,13 @@ final class WidgetRenderer {
      * Wakes the widgets at the next moment their content changes: when the next
      * prayer begins, or at midnight. Passing null data cancels the alarm.
      */
-    private static void scheduleRefresh(Context context, WidgetData data, long now) {
+    private static void scheduleRefresh(Context context, WidgetData data, long now, boolean prayers) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarms == null) return;
 
         PendingIntent refresh = refreshBroadcast(context);
         alarms.cancel(refresh);
-        if (data == null) return;
+        if (data == null || (data.today(now) == null && data.calendarValue(now, "hijri") == null)) return;
 
         Calendar midnight = Calendar.getInstance(data.zone());
         midnight.setTimeInMillis(now);
@@ -211,7 +266,7 @@ final class WidgetRenderer {
         midnight.set(Calendar.MILLISECOND, 0);
 
         long trigger = midnight.getTimeInMillis();
-        WidgetData.Prayer next = data.nextPrayer(now);
+        WidgetData.Prayer next = prayers ? data.nextPrayer(now) : null;
         if (next != null && next.at < trigger) trigger = next.at;
         trigger += 1000;
 

@@ -18,4 +18,12 @@
     <string name="widget_asr">العصر</string>
     <string name="widget_maghrib">المغرب</string>
     <string name="widget_isha">العشاء</string>
+    <string name="widget_hijri_title">التاريخ الهجري</string>
+    <string name="widget_portion_title">ورد اليوم</string>
+    <string name="widget_khatma_title">تقدم الختمة</string>
+    <string name="widget_quran_title">القرآن الكريم</string>
+    <string name="widget_morning_title">أذكار الصباح</string>
+    <string name="widget_evening_title">أذكار المساء</string>
+    <string name="widget_open_plan">افتح الختمة</string>
+    <string name="widget_refresh">افتح المسلم للتحديث</string>
 </resources>

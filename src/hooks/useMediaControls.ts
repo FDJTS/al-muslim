@@ -26,12 +26,28 @@ export function useMediaControls(recitation: Recitation, info: NowPlayingInfo): 
   // The buttons outside the app drive the same player as the ones inside it.
   useEffect(() => {
     if (!active) return;
-    return mediaControls.connect({ play: resume, pause, next, previous, stop, seek: seekTo });
+    const handlers = { play: resume, pause, next, previous, stop, seek: seekTo };
+    const disconnect = mediaControls.connect(handlers);
+    const detach = window.alMuslimDesktop?.onAction((action) => handlers[action]());
+    return () => {
+      detach?.();
+      disconnect();
+    };
   }, [active, resume, pause, next, previous, stop, seekTo]);
 
   // Report every change of state, ayah or reciter; the system counts the seconds in between.
   useEffect(() => {
     if (!active) return;
+    void window.alMuslimDesktop?.media(
+      state.status === 'error'
+        ? null
+        : {
+            title,
+            artist,
+            playing: state.status === 'playing' || state.status === 'loading',
+            hasNext,
+          },
+    );
     mediaControls.show(
       {
         title,
@@ -44,11 +60,29 @@ export function useMediaControls(recitation: Recitation, info: NowPlayingInfo): 
       },
       { channel, play, pause: pauseLabel, next: nextLabel, previous: previousLabel, stop: stopLabel },
     );
-  }, [active, state.status, state.take, title, artist, album, hasNext, progress, channel, play, pauseLabel, nextLabel, previousLabel, stopLabel]);
+  }, [
+    active,
+    state.status,
+    state.take,
+    title,
+    artist,
+    album,
+    hasNext,
+    progress,
+    channel,
+    play,
+    pauseLabel,
+    nextLabel,
+    previousLabel,
+    stopLabel,
+  ]);
 
   // Gone when playback stops or the screen is left.
   useEffect(() => {
     if (!active) return;
-    return () => mediaControls.clear();
+    return () => {
+      void window.alMuslimDesktop?.media(null);
+      mediaControls.clear();
+    };
   }, [active]);
 }

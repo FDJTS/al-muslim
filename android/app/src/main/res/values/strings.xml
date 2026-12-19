@@ -25,4 +25,12 @@
     <string name="widget_asr">Asr</string>
     <string name="widget_maghrib">Maghrib</string>
     <string name="widget_isha">Isha</string>
+    <string name="widget_hijri_title">Hijri date</string>
+    <string name="widget_portion_title">Daily reading</string>
+    <string name="widget_khatma_title">Khatma progress</string>
+    <string name="widget_quran_title">Quran</string>
+    <string name="widget_morning_title">Morning adhkar</string>
+    <string name="widget_evening_title">Evening adhkar</string>
+    <string name="widget_open_plan">Open plan</string>
+    <string name="widget_refresh">Open to refresh</string>
 </resources>

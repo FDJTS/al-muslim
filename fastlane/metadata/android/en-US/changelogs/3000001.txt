@@ -1,0 +1,1 @@
+3.0.0-rc.1 introduces a new interface, khatma planning, local backups and more widget choices. Prayer reminders use your system sound. Check exact alarm access and notification settings after upgrading.

@@ -1,0 +1,206 @@
+.top,
+.head,
+.tabs,
+.progress,
+.resume,
+.chapter,
+.find,
+.chapter > a {
+  display: flex;
+  align-items: center;
+}
+.head,
+.top {
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.top .find {
+  flex: 1 1 19rem;
+  position: relative;
+  min-width: 0;
+}
+.top .find input {
+  padding-inline-start: 2.7rem;
+  width: 100%;
+}
+.find svg {
+  position: absolute;
+  inset-inline-start: 0.9rem;
+  pointer-events: none;
+  width: 1.2rem;
+  color: var(--sub);
+}
+.resume {
+  gap: 0.5rem;
+  text-decoration: none;
+  font-size: 0.95rem;
+  padding: 0.55rem 0.25rem;
+  flex-wrap: wrap;
+}
+.resume span {
+  color: var(--sub);
+}
+.resume bdi {
+  font-weight: 600;
+}
+.resume:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+.head {
+  border-block-end: 1px solid var(--line);
+}
+.tabs {
+  gap: 0.5rem;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.tabs button {
+  border: none;
+  background: none;
+  border-block-end: 2px solid transparent;
+  color: var(--sub);
+  border-radius: 0;
+  padding: 0.6rem 0.8rem;
+}
+.tabs button[aria-pressed='true'] {
+  box-shadow: none;
+  background: none;
+  font-weight: 600;
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.progress {
+  gap: 0.5rem;
+  color: var(--sub);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+.progress progress {
+  width: 5rem;
+  height: 4px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.chapters,
+.index {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(1rem, 3vw, 3rem);
+}
+.chapter {
+  padding: 0.25rem 0;
+  gap: 0.125rem;
+  border-block-end: 1px solid var(--line);
+  container-type: inline-size;
+}
+.chapter > a {
+  flex: 1;
+  min-width: 0;
+  gap: 0.9rem;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 0.55rem 0.25rem;
+  border-radius: 6px;
+}
+.chapter strong,
+.division strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.chapter small,
+.division small {
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.chapter button {
+  color: var(--sub);
+}
+.chapter button svg {
+  width: 1.12rem;
+  height: 1.12rem;
+}
+.number {
+  font-size: 0.91rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.1rem;
+  text-align: center;
+  color: var(--primary);
+}
+.script {
+  margin-inline-end: auto;
+  font: 400 1.3rem/1.65 var(--reading);
+  padding-inline: 0.2rem;
+  white-space: nowrap;
+  color: var(--primary);
+}
+.index {
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+.division {
+  display: grid;
+  text-decoration: none;
+  padding: 0.8rem 0.5rem 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.division[aria-current] {
+  background: var(--wash);
+  padding-inline-start: 0.5rem;
+}
+.index + div {
+  gap: 0.5rem;
+}
+.head + section input[type='number'] {
+  width: 6rem;
+}
+.saved {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  padding: 0.5rem 1rem;
+}
+.saved a {
+  text-decoration: none;
+}
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  text-align: center;
+  justify-items: center;
+  padding: 2rem 1rem;
+  color: var(--sub);
+}
+.empty h2 {
+  color: var(--ink);
+}
+@container (max-width:22rem) {
+  .script {
+    display: none;
+  }
+  .chapter > a {
+    gap: 0.4rem;
+  }
+}
+@media (max-width: 740px) {
+  .chapters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress {
+    display: none;
+  }
+  .top {
+    gap: 0.25rem;
+  }
+  .tabs {
+    gap: 0;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .tabs button {
+    padding-inline: clamp(0.2rem, 1.3vw, 0.5rem);
+    font-size: clamp(0.77rem, 3.3vw, 0.88rem);
+  }
+  .resume {
+    font-size: 0.87rem;
+  }
+}

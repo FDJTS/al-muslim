@@ -1,20 +1,17 @@
 name: Website
 
-# Builds the landing page with the web app under /app/ and publishes both to
-# GitHub Pages. Publishing only happens once Pages is enabled for the
-# repository (Settings → Pages → Source: GitHub Actions); until then the site
-# is still built, so mistakes are caught.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      approved:
+        type: boolean
+        default: false
+        description: The owner has reviewed this build and approved publication
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  # To see whether GitHub's own Pages build of the same commit is still running.
-  actions: read
 
 concurrency:
   group: pages
@@ -22,69 +19,54 @@ concurrency:
 
 jobs:
   build:
-    name: Build the site
-    runs-on: ubuntu-latest
-    outputs:
-      pages: ${{ steps.pages.outputs.enabled }}
+    name: Build website and web app
+    runs-on: ubuntu-24.04
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-          cache: npm
-
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+          package-manager-cache: false
       - run: npm ci
-
-      - name: Build the web app
-        run: npx vite build
-
-      - name: Build the landing page around it
-        run: npm run site
-
-      - name: Check whether GitHub Pages is enabled
-        id: pages
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/build-notices.mjs --check
+      - run: npm run check
+      - run: npm run build
+      - name: Resolve public downloads for the exact site version
         run: |
-          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::The site was built but not published: GitHub Pages is not enabled. Enable it under Settings → Pages with the source set to GitHub Actions."
+          node scripts/site-release.mjs "$RUNNER_TEMP/public-release.json"
+          if test -f "$RUNNER_TEMP/public-release.json"; then
+            echo "SITE_RELEASE=$RUNNER_TEMP/public-release.json" >> "$GITHUB_ENV"
           fi
-
-      - uses: actions/upload-pages-artifact@v3
-        if: steps.pages.outputs.enabled == 'true'
+      - run: npm run site
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:web
+      - run: node scripts/test-site.mjs
+      - name: Prepare immutable Pages payload
+        run: |
+          test -s dist-site/index.html && test -s dist-site/app/index.html
+          tar --exclude=.git --exclude=.github -cf "$RUNNER_TEMP/artifact.tar" -C dist-site .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist-site
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
 
   deploy:
-    name: Publish
+    name: Publish after approval
     needs: build
-    if: needs.build.outputs.pages == 'true'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # With Pages set to "Deploy from a branch", GitHub also publishes the
-      # repository as it is on every push, and whichever deployment ends last
-      # is the one that stays online. Wait for that one, so that the built site
-      # is what visitors get. With the source set to "GitHub Actions" there is
-      # nothing to wait for.
-      - name: Wait for GitHub's own Pages deployment of this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for attempt in $(seq 1 40); do
-            pending="$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&per_page=50"               --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')"
-            if [ "$pending" = "0" ]; then
-              break
-            fi
-            echo "The branch deployment is still running; waiting ($attempt)."
-            sleep 15
-          done
-
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

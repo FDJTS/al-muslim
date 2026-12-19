@@ -1,0 +1,27 @@
+Categories:
+  - Reading
+License: GPL-3.0-only
+AuthorName: Zyad Mohamed
+WebSite: https://almuslim.arabdev.site
+SourceCode: https://github.com/fut0r/al-muslim
+IssueTracker: https://github.com/fut0r/al-muslim/issues
+Changelog: https://github.com/fut0r/al-muslim/releases
+
+RepoType: git
+Repo: https://github.com/fut0r/al-muslim.git
+
+# Local candidate recipe. Requires a reviewed tag and F-Droid toolchain validation.
+Builds:
+  - versionName: 3.0.0-rc.1
+    versionCode: 3000001
+    commit: v3.0.0-rc.1
+    output: android/app/build/outputs/apk/fdroid/app-fdroid-unsigned.apk
+    prebuild:
+      - ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
+      - npm run android:sync
+    build:
+      - cd android
+      - gradle :app:assembleFdroid --no-daemon
+
+AutoUpdateMode: None
+UpdateCheckMode: None

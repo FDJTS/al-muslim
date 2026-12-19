@@ -5,9 +5,9 @@
     var saved = JSON.parse(localStorage.getItem('al-muslim:settings') || '{}') || {};
     var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     var mode =
-      saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'amoled'
+      saved.theme === 'parchment' || saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'amoled'
         ? saved.theme
-        : prefersDark
+        : saved.theme === 'system' && prefersDark
           ? 'dark'
           : 'light';
     var language =

@@ -1,4 +1,4 @@
-import Button from '@mui/material/Button';
+import { recordFault } from '@/services/diagnostics';
 import { Component, type ReactNode } from 'react';
 import { useI18n } from '@/i18n';
 import { ErrorState } from './states';
@@ -8,9 +8,9 @@ function Fallback() {
   return (
     <ErrorState
       actions={
-        <Button variant="contained" onClick={() => window.location.reload()}>
+        <button className="primary" onClick={() => window.location.reload()}>
           {t('errors.reload')}
-        </Button>
+        </button>
       }
     />
   );
@@ -27,9 +27,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return { failed: true };
   }
 
-  componentDidCatch(error: unknown) {
-    // Kept in the console for developers; never shown to the user or sent anywhere.
-    console.error(error);
+  componentDidCatch() {
+    recordFault('render');
   }
 
   render() {

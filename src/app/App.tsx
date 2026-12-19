@@ -1,3 +1,4 @@
+import { DesktopBridge } from '@/desktop/DesktopBridge';
 import { RouterProvider } from 'react-router';
 import { AdhanBanner } from '@/components/AdhanBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -18,6 +19,7 @@ export function App() {
     <AppThemeProvider>
       <ErrorBoundary>
         <BackgroundTasks />
+        <DesktopBridge />
         <RouterProvider router={router} />
         <AdhanBanner />
       </ErrorBoundary>

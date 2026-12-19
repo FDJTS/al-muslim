@@ -1,0 +1,47 @@
+.bar {
+  position: fixed;
+  inset-inline: var(--rail) 0;
+  inset-block-end: var(--nav);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-block-start: 1px solid var(--line);
+  padding: 0.8rem var(--space);
+  background: var(--surface);
+  z-index: 3;
+}
+.bar > a {
+  text-decoration: none;
+}
+.seek {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .bar {
+    padding: 0.4rem 1rem;
+  }
+  .bar > a {
+    width: 100%;
+    font-size: 0.9rem;
+  }
+  .bar > a small {
+    display: inline;
+    margin-inline-start: 0.5rem;
+  }
+  .bar > div {
+    gap: 0.12rem;
+  }
+}
+
+.seek small {
+  white-space: nowrap;
+  flex: none;
+}
+.seek input {
+  flex: 1;
+  min-width: 0;
+}

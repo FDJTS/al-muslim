@@ -18,7 +18,7 @@ android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
 android/capacitor-cordova-android-plugins/
-# Copied from public/audio by scripts/sync-android-assets.mjs
+# Never distribute a local prayer sound
 android/app/src/main/res/raw/adhan.mp3
 *.apk
 *.aab
@@ -42,3 +42,16 @@ desktop.ini
 
 # Local agent tooling
 .claude/
+
+# Local desktop builds and test traces
+desktop/out/
+desktop/artifacts/
+playwright-report/
+test-results/
+
+/artifacts/
+/screenshots/review/
+
+# Original workspace copies of the supplied site frames
+/apple-iphone14pro-deeppurple-portrait.png
+/macbook-dashboard-en-light.webp

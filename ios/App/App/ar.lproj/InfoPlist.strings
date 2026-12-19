@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "المسلم";
+"NSLocationWhenInUseUsageDescription" = "يُستخدم موقعك على هذا الجهاز لحساب مواقيت الصلاة واتجاه القبلة.";
+"NSMotionUsageDescription" = "لتوجيه بوصلة القبلة عند تفعيل المستشعر.";

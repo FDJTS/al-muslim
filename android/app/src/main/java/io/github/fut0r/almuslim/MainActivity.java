@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrayerNotificationsPlugin.class);
         registerPlugin(RecitationSessionPlugin.class);
         registerPlugin(CompassPlugin.class);
+        registerPlugin(NativeExportsPlugin.class);
         super.onCreate(savedInstanceState);
         // Until the first frame is drawn, show the themed window background
         // (light or dark) through the WebView instead of a white flash.

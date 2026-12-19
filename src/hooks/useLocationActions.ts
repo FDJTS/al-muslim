@@ -36,9 +36,16 @@ export function saveCity(city: City): void {
   });
 }
 
-export async function saveCoordinates(coordinates: Coordinates): Promise<void> {
-  const label = await describe(coordinates);
-  locationStore.set({ ...coordinates, ...label, source: 'manual', updatedAt: Date.now() });
+export function saveCoordinates(coordinates: Coordinates, timeZone: string, city?: City): void {
+  locationStore.set({
+    ...coordinates,
+    name: city?.name,
+    nameAr: city?.nameAr,
+    countryCode: city?.countryCode,
+    timeZone,
+    source: 'manual',
+    updatedAt: Date.now(),
+  });
 }
 
 export function useDeviceLocation() {

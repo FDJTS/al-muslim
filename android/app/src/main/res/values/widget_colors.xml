@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Explicit palettes for widgets pinned while the launcher uses another theme. -->
+<resources>
+    <color name="widget_light_primary">#205747</color>
+    <color name="widget_light_surface">#FFFFFF</color>
+    <color name="widget_light_ink">#17241E</color>
+    <color name="widget_light_sub">#526259</color>
+    <color name="widget_light_line">#DFE4DF</color>
+    <color name="widget_light_wash">#E2EEE7</color>
+    <color name="widget_dark_primary">#92C4A9</color>
+    <color name="widget_dark_surface">#1A211D</color>
+    <color name="widget_dark_ink">#E9EDE9</color>
+    <color name="widget_dark_sub">#ABBDB2</color>
+    <color name="widget_dark_line">#303B34</color>
+    <color name="widget_dark_wash">#253C32</color>
+    <color name="widget_amoled_surface">#0B0E0C</color>
+    <color name="widget_amoled_line">#29352E</color>
+    <color name="widget_amoled_wash">#15291E</color>
+    <color name="widget_parchment_primary">#365540</color>
+    <color name="widget_parchment_surface">#FFFDF6</color>
+    <color name="widget_parchment_ink">#29291F</color>
+    <color name="widget_parchment_sub">#675E4A</color>
+    <color name="widget_parchment_line">#E4DECE</color>
+    <color name="widget_parchment_wash">#E9E9D9</color>
+    <color name="widget_clay_primary">#80472F</color>
+    <color name="widget_clay_wash">#F4E5DD</color>
+    <color name="widget_clay_sub">#69594E</color>
+    <color name="widget_clay_dark_primary">#EFB195</color>
+    <color name="widget_clay_dark_wash">#39261E</color>
+</resources>

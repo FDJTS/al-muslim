@@ -1,95 +1,163 @@
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Snackbar from '@mui/material/Snackbar';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { Suspense, useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PanelLeftClose, PanelLeftOpen, Search, MoveLeft, MapPin } from 'lucide-react';
+import { formatLocation } from '@/i18n/format';
 import { useI18n } from '@/i18n';
-import { LAYOUT, SAFE_AREA } from '@/theme/tokens';
-import { ErrorBoundary } from './ErrorBoundary';
-import { BottomNav, NavRail } from './navigation';
+import { useSavedLocation } from '@/stores/location';
+import { useSettings, updateSettings } from '@/stores/settings';
+import { storage } from '@/services/storage';
+import { useLinks } from './navigation';
+import { useCopy } from './Page';
+import { LocationDialog } from './LocationDialog';
 import { LoadingState } from './states';
+import { PlayerProvider } from './RecitationBar';
+import styles from './AppShell.module.css';
+const SearchDialog = lazy(() => import('./SearchDialog'));
 
-/**
- * The frame around every main screen: bottom navigation on phones, a side
- * rail on tablets and desktops. The document itself scrolls, so the browser's
- * own behaviour (keyboard avoidance, scroll restoration) keeps working.
- */
 export function AppShell() {
-  const theme = useTheme();
-  const wide = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
-  const { pathname } = useLocation();
-  const { t } = useI18n();
-  const [offlineNotice, setOfflineNotice] = useState(() => !navigator.onLine);
-
+  const links = useLinks(),
+    i = useI18n(),
+    { t } = i,
+    c = useCopy();
+  const [popup, setPopup] = useState<'city' | 'search' | null>(null);
+  const { railCollapsed } = useSettings(),
+    place = useSavedLocation();
+  const nav = useNavigate(),
+    { pathname } = useLocation();
+  const home = pathname === '/';
+  const parent = pathname.split('/').length > 2 ? '/' + pathname.split('/')[1] : null;
+  const showCity = ['/prayers', '/qiblah', '/ramadan', '/calendar'].includes(pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
+    document.querySelector('main')?.focus({ preventScroll: true });
   }, [pathname]);
-
-  // Reassure the user when the connection drops: nothing here needs it.
   useEffect(() => {
-    const show = () => setOfflineNotice(true);
-    const hide = () => setOfflineNotice(false);
-    window.addEventListener('offline', show);
-    window.addEventListener('online', hide);
-    return () => {
-      window.removeEventListener('offline', show);
-      window.removeEventListener('online', hide);
+    const shortcut = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]') || e.isComposing) return;
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK') {
+        e.preventDefault();
+        setPopup('search');
+      }
+      const dest = (
+        { Digit1: '/', Digit2: '/prayers', Digit3: '/quran', Digit4: '/adhkar', Digit5: '/settings' } as Record<
+          string,
+          string
+        >
+      )[e.code];
+      if (e.altKey && !e.ctrlKey && dest) {
+        e.preventDefault();
+        void nav(dest);
+      }
     };
-  }, []);
-
-  const bottomSpace = wide
-    ? SAFE_AREA.bottom
-    : `calc(${LAYOUT.bottomNavHeight}px + ${SAFE_AREA.bottom})`;
-
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [nav]);
+  const link = ({ to, label, Icon }: (typeof links)[number]) => (
+    <NavLink key={to} to={to} end={to === '/'} title={label} aria-label={label}>
+      <Icon aria-hidden />
+      <span>{label}</span>
+    </NavLink>
+  );
+  const group = (name: string, routes: string[]) => (
+    <section aria-label={name}>
+      <h2>{name}</h2>
+      {links.filter((l) => routes.includes(l.to)).map(link)}
+    </section>
+  );
+  const toggle = c(
+    railCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+    railCollapsed ? 'توسيع الشريط الجانبي' : 'طي الشريط الجانبي',
+  );
   return (
-    <>
-      {/* Keyboard users can jump past the navigation; it only shows when focused. */}
-      <Button
-        variant="contained"
-        onClick={() => document.getElementById('content')?.focus()}
-        sx={{
-          position: 'fixed',
-          top: 8,
-          insetInlineStart: 8,
-          zIndex: 'tooltip',
-          transform: 'translateY(-200%)',
-          '&:focus-visible': { transform: 'none' },
-        }}
-      >
-        {t('nav.skipToContent')}
-      </Button>
-      {wide ? <NavRail /> : null}
-      <Box
-        component="main"
-        id="content"
-        tabIndex={-1}
-        sx={{
-          outline: 'none',
-          minHeight: '100dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          paddingInlineStart: wide ? `${LAYOUT.railWidth}px` : 0,
-          pb: bottomSpace,
-        }}
-      >
-        {/* One failing screen must not take the navigation down with it. */}
-        <ErrorBoundary key={pathname}>
+    <div className={styles.shell} data-collapsed={railCollapsed}>
+      <PlayerProvider>
+        <button className={styles.skip} onClick={() => document.querySelector('main')?.focus()}>
+          {t('nav.skipToContent')}
+        </button>
+        <aside className={styles.rail}>
+          <div className={styles.brand}>
+            <img width="34" height="34" alt="" src="./logo.svg" />
+            <span>{t('app.name')}</span>
+            <button
+              type="button"
+              aria-label={toggle}
+              title={toggle}
+              className="icon"
+              onClick={() => updateSettings({ railCollapsed: !railCollapsed })}
+            >
+              {railCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </button>
+          </div>
+          <button
+            className={styles.search}
+            onClick={() => setPopup('search')}
+            title={t('common.search')}
+            aria-label={t('common.search')}
+            aria-keyshortcuts="Control+k Meta+k"
+          >
+            <Search />
+            <span>{t('common.search')}</span>
+            <kbd dir="ltr">{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+          </button>
+          <nav aria-label={t('nav.label')}>
+            {group(c('Daily', 'اليوم'), ['/', '/prayers', '/quran', '/adhkar', '/qiblah', '/calendar'])}
+            {group(c('Personal', 'عباداتي'), ['/khatma', '/ramadan', '/day'])}
+            {group(c('Settings', 'الإعدادات'), ['/settings', '/trust', '/whats-new'])}
+          </nav>
+        </aside>
+        <div className={styles.workspace}>
+          <header className={styles.top} data-city={showCity}>
+            {parent ? (
+              <button className="plain" onClick={() => void nav(parent)}>
+                <MoveLeft />
+                {links.find((item) => item.to === parent)?.label}
+              </button>
+            ) : showCity ? (
+              <button className="plain" onClick={() => setPopup('city')}>
+                <MapPin />
+                {place ? formatLocation(i, place) : t('location.chooseCity')}
+              </button>
+            ) : (
+              <div className={styles.mobileBrand}>
+                <img src="./logo.svg" width="28" height="28" alt="" />
+                {t('app.name')}
+              </div>
+            )}
+            <div className="row">
+              {home && (
+                <NavLink to="/settings" aria-label={t('nav.settings')}>
+                  {t('nav.settings')}
+                </NavLink>
+              )}
+              <button className="icon" aria-label={t('common.search')} onClick={() => setPopup('search')}>
+                <Search />
+              </button>
+            </div>
+          </header>
+          <main tabIndex={-1}>
+            {!storage.persistent && (
+              <p role="alert">
+                {c(
+                  'Persistent storage is unavailable. Changes are temporary.',
+                  'التخزين غير متاح. التغييرات مؤقتة.',
+                )}
+              </p>
+            )}
+            <Suspense fallback={<LoadingState />}>
+              <Outlet />
+            </Suspense>
+          </main>
+        </div>
+        <nav className={styles.dock} aria-label={t('nav.label')}>
+          {links.filter((l) => ['/', '/prayers', '/quran', '/adhkar', '/more'].includes(l.to)).map(link)}
+        </nav>
+        {popup === 'city' && <LocationDialog onClose={() => setPopup(null)} />}
+        {popup === 'search' && (
           <Suspense fallback={<LoadingState />}>
-            <Outlet />
+            <SearchDialog onClose={() => setPopup(null)} />
           </Suspense>
-        </ErrorBoundary>
-      </Box>
-      {wide ? null : <BottomNav />}
-      <Snackbar
-        open={offlineNotice}
-        autoHideDuration={5000}
-        onClose={() => setOfflineNotice(false)}
-        message={t('common.offline')}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ bottom: `calc(${bottomSpace} + 12px) !important` }}
-      />
-    </>
+        )}
+      </PlayerProvider>
+    </div>
   );
 }

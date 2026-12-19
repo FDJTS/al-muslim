@@ -1,248 +1,94 @@
-<p align="center">
-  <img src="public/logo.svg" width="96" height="96" alt="Al-Muslim logo">
-</p>
+<p align="center"><img src="public/logo.svg" alt="" width="78"></p>
 
-<h1 align="center">Al-Muslim</h1>
+# Al-Muslim · المسلم
 
-<p align="center">
-  Prayer times, Quran, adhkar, qiblah and Hijri calendar.<br>
-  Private, offline, free and open source.
-</p>
+[العربية](README.ar.md) · [Website](https://almuslim.arabdev.site/) · [Published downloads](https://github.com/fut0r/al-muslim/releases) · [What’s new in 3.0](release-notes/v3.0.0-rc.1.md)
 
----
+[![GitHub Actions](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml/badge.svg)](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml)
+[![Published release](https://img.shields.io/github/v/release/fut0r/al-muslim)](https://github.com/fut0r/al-muslim/releases)
+[![GPL v3](https://img.shields.io/badge/code-GPL_3.0_only-205747)](LICENSE)
+[![Local checks](https://img.shields.io/badge/local_checks-Web_%C2%B7_Windows_x64-205747)](docs/qa-matrix.md)
+[![Build targets](https://img.shields.io/badge/targets-Android_%C2%B7_Linux_%C2%B7_macOS_%C2%B7_iOS-526259)](docs/platform-support.md)
 
-Al-Muslim is a small, fast Islamic companion app. Prayer times are calculated on your device, the
-full Quran ships with the app, and nothing about you is sent anywhere. There are no accounts, no ads
-and no analytics.
+Choose a city, see the next prayer, and return to the exact ayah you left open. Al-Muslim works in Arabic and English with local prayer calculations, a searchable Quran and a private journal. No sign-up, advertising or usage analytics.
 
-It runs as a web app that can be installed (PWA) and as an Android app built from the same code.
+**3.0.0-rc.1 is a release candidate for review.** The new Home banner brings your city, both dates and the countdown to the next prayer together. Stable distribution awaits [content clearance, signing, device tests and owner approval](docs/remaining.md). The [published web app](https://almuslim.arabdev.site/app/) may be an earlier version.
 
-## Features
+![Next prayer, daily times and shortcuts in the Windows application](screenshots/desktop/windows-home.png)
 
-- **Prayer times** calculated on the device with the [adhan](https://github.com/batoulapps/adhan-js)
-  library. By default the app follows the convention of the country you are in: its method (17 are
-  included, among them Egypt, Umm al-Qura, the Gulf, Kuwait, Qatar, Jordan, Morocco, Algeria,
-  Tunisia, Turkey and Karachi), its Asr calculation (Shafi'i or Hanafi) and its adjustments, such
-  as the later Isha of the Umm al-Qura calendar in Ramadan. You can choose your own instead.
-  High-latitude rules, time zones and daylight saving time are handled as well.
-- **Adhan notifications** at the five prayers, scheduled locally and per prayer, with the adhan by
-  Mishary Rashid Alafasy or the device's ordinary notification sound. A test notification confirms
-  that they arrive, and a status screen shows what the system has scheduled and anything standing in
-  the way (a refused permission, a silenced category, battery restrictions).
-- **Home** with the next prayer, a live countdown, today's times and both dates. On Fridays the
-  midday prayer is shown, and announced, as Jumu'ah.
-- **Quran**: all 114 surahs in Uthmani script, full-text search that understands everyday Arabic
-  spelling, bookmarks, reading position, go-to-ayah and adjustable text size. Each ayah has a short
-  tafsir, Al-Mukhtasar, in Arabic and English, bundled with the app and shown as published. Reading
-  progress counts the ayahs you have actually read, surah by surah, not how far into the Quran you are.
-- **Recitations**: listen with the text following along ayah by ayah, and start from any ayah, with
-  Abdul Basit Abdus-Samad, Mahmoud Khalil Al-Husary, Muhammad Siddiq Al-Minshawi, Abdur-Rahman
-  As-Sudais, Maher Al-Muaiqly, Saad Al-Ghamdi or Mishary Rashid Alafasy. An ayah can be repeated,
-  and the volume is changed in the player itself. A recitation keeps playing when you leave the app
-  or lock the screen, with the surah, ayah and reciter in the system's media controls, like a music
-  player.
-- **Adhkar** for the morning, evening, sleep, after prayer and general remembrance, each with its
-  source, a counter, progress that is saved for the day, and optional haptic feedback.
-- **Qiblah** compass with a great-circle bearing and magnetic declination. The Android app reads
-  the phone's sensors itself, warns when the compass needs calibrating or the phone is held too
-  upright, and says so plainly when the phone has no compass instead of showing a misleading one.
-- **Hijri calendar** (Umm al-Qura) with a dual Hijri/Gregorian month view and an adjustment for the
-  local moon sighting.
-- **Android home screen widgets**: the next prayer with a live countdown and the Hijri date, and
-  today's times with the location and the time left until the next prayer.
-- Arabic and English, with a fully right-to-left Arabic interface.
-- Light, dark, AMOLED (true black) and system themes.
-- Works offline. Location is optional: you can pick a city from a bundled list instead.
+## Inside the app
 
-## Privacy
+| Read and study | Plan a khatma |
+| --- | --- |
+| ![Reader showing the actual Uthmani text on Windows](screenshots/desktop/windows-quran.png) | ![A khatma created during the browser test](screenshots/web/khatma.png) |
+| Switch between continuous text and individual ayahs. Jump by surah, juz, hizb or page. Open tafsir, bookmark a passage or hide a range to practise. | Choose dates or duration. Adjust the remaining portion when plans change. The quantity field opens empty and requires confirmation. |
+| **Dark mode** | **Recitation player** |
+| ![Home in dark mode](screenshots/desktop/windows-dark.png) | ![Live Al-Husary playback with seek and speed](screenshots/desktop/windows-player.png) |
 
-- No analytics, trackers, ads, accounts or third-party SDKs. No server.
-- **One network use, and only when you ask for it:** listening to a recitation streams audio from
-  `cdn.mp3quran.net` when you press play. Everything else works offline, including the tafsir, and a
-  content security policy in `index.html` allows nothing but the app's own origin and that audio host.
-- Location is requested only when you ask for it, used on the device and stored only on the device.
-  A GPS position is labelled with the nearest city from a bundled list, never by a geocoding service.
-- Bookmarks, reading position, adhkar progress and settings are kept in local storage on the device.
-  The Android app disables cloud backup of that data.
-- Fonts and the adhan are bundled; nothing is fetched from a font or media CDN.
+<p><img src="screenshots/web/mobile.png" alt="Mobile web, English" width="25%"> <img src="screenshots/web/mobile-ar.png" alt="Mobile web, Arabic" width="25%"> <img src="screenshots/desktop/windows-widget.png" alt="Windows prayer window" width="43%"></p>
 
-## Tech stack
+[Reading widget](screenshots/desktop/windows-reading-widget.png) · [Audio widget](screenshots/desktop/windows-audio-widget.png) · [Prayer schedule](screenshots/web/prayers.webp) · [Calendar](screenshots/web/calendar.webp) · [Adhkar](screenshots/web/adhkar.webp) · [Website](screenshots/site/desktop-en.png)
 
-React 19 · TypeScript · Vite · MUI (Material UI) with MUI Icons · React Router · adhan ·
-Capacitor (Android wrapper) · Workbox service worker (via `vite-plugin-pwa`) · Vitest
+The narrow views are browser captures. Windows images are Electron renderer captures. Other operating systems need native captures before they appear here. Run `npm run review` after a build for a local gallery with language, theme and size filters in `screenshots/review/index.html`.
 
-There is no other UI framework and no state-management library: state lives in small persistent
-stores built on `useSyncExternalStore`.
+## Everyday controls
 
-## Getting started
+- Search pages, preferences, surahs and ayahs with **Ctrl / Cmd + K**. **Alt + 1–5** opens Home, Prayers, Quran, Adhkar or Settings.
+- Reorder Home, choose a saved city, adjust individual prayer times and check alert permissions. Check Friday service times with your mosque. Compare calculated times with your local authority.
+- Stream one of seven reciters, repeat a passage, edit the queue or set a sleep timer. Audio needs a network connection. The mini-player stays available while navigating.
+- View the Hijri and Gregorian calendars, export the timetable, find the Qiblah or open the Ramadan schedule. Moon-sighting dates are estimates.
+- Enable My day for manual entries and personal goals. A notification never marks a prayer complete.
 
-Requires Node.js 22.22 or newer.
+## Downloads
 
-```bash
-npm install
+Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the version and expand **Assets** to see the files available for that release. The table describes the 3.0 build targets. Unsigned review packages are for testing only.
+
+| Device | Which file to choose |
+| --- | --- |
+| Android | Signed `.apk` for direct installation. The `.aab` is for store submission. |
+| Windows x64 | `.exe` installer |
+| Mac with Apple Silicon | `arm64` disk image (`.dmg`) or archive (`.zip`) |
+| Mac with Intel | `x64` disk image (`.dmg`) or archive (`.zip`) |
+| Linux x64 | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
+| Web | [Open the web app](https://almuslim.arabdev.site/app/) and use **Install** in a supporting browser. |
+
+The local Windows x64 build has been tested in Electron. Its installer is unsigned. Android and F-Droid builds run in CI. Linux, macOS and iOS still need native verification. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
+
+Upgrading from 2.1.0? Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0-rc.1.md#when-upgrading).
+
+## Development
+
+For a checkout use the locked dependencies with Node 24.20.0 and npm 11.19.0. Run the server and preview commands separately.
+
+```sh
+npm ci
 npm run dev
+npm run check
+npm run build
+npm run site
+npm run site:preview
 ```
 
-| Command                   | What it does                                           |
-| ------------------------- | ------------------------------------------------------ |
-| `npm run dev`             | Start the development server                           |
-| `npm run build`           | Type-check and build the web app into `dist/`          |
-| `npm run preview`         | Serve the production build locally                     |
-| `npm run check`           | Type-check, lint and run the unit tests                |
-| `npm test`                | Run the unit tests                                     |
-| `npm run site`            | Build the landing page (with the app under `/app/`)    |
-| `npm run site:preview`    | Serve the built landing page locally                   |
-| `npm run android:sync`    | Build the web app and copy it into the Android project |
-| `npm run icons`           | Regenerate the PNG icons from the SVG logo             |
-| `npm run data:quran`      | Regenerate the Quran data files (see the script)       |
-| `npm run data:recitation` | Regenerate the ayah timings for the recitations        |
-| `npm run data:cities`     | Regenerate the city list (see the script)              |
-| `npm run data:tafsir`     | Regenerate the bundled tafsir (see the script)         |
+The app builds into `dist/`. The bilingual site builds into `dist-site/` with the app under `/app/`. Use HTTPS or localhost. Run the browser tests against a production build. Desktop smoke needs a graphical session.
 
-### Android
-
-The Android project in `android/` wraps the web build with [Capacitor](https://capacitorjs.com) and
-adds, in a few small Java classes of its own (`android/app/src/main/java/...`), what the web cannot
-do:
-
-- `notifications`: prayer notifications and the adhan with the app closed. The app sets the alarms
-  and shows the notifications itself, with no notification library in between.
-- `media`: a media playback service that keeps a recitation playing in the background and shows
-  the media notification and lock screen controls.
-- `widgets`: the home screen widgets.
-- `compass`: the qiblah compass, read from the rotation sensor with the magnetometer's accuracy.
-
-You do not need Android Studio to get an APK: the **Android** workflow builds one on every push and
-attaches it to the run as the `al-muslim-debug-apk` artifact. Each run signs its debug APK with a
-new key, so a debug build never installs over an earlier one. With release signing set up as
-described below, every run also attaches `al-muslim-apk`, signed with your own key, which does.
-
-Prayer notifications are scheduled with exact alarms. The app declares `USE_EXACT_ALARM` so that
-this works without the user having to find a system setting; Google Play asks for a declaration of
-that permission if you publish the app there.
-
-To build locally you need JDK 21 and the Android SDK:
-
-```bash
-npm run android:sync   # build the web app and copy it into the Android project
-npm run android:open   # open the project in Android Studio
+```sh
+npx --no-install playwright install chromium firefox webkit
+npm run test:web
+npm run test:engines
+npm run test:reader
+node scripts/test-daily.mjs
+node scripts/test-site.mjs
+node scripts/test-artwork.mjs
+npm run desktop:test
+npm run desktop:smoke
 ```
 
-or `cd android && ./gradlew assembleDebug` after the sync.
+Run `npm run desktop` for Electron. For a real web migration, build tag 2.1.0 in an isolated checkout and run `npm run test:upgrade -- /path/to/old/dist`. See [QA](docs/qa-matrix.md) and [the release report in Arabic](docs/release-report.md).
 
-#### Releases
+## Privacy and architecture
 
-Pushing a version tag publishes a GitHub release with the APK. If `release-notes/<tag>.md` exists
-it becomes the text of the release; otherwise GitHub generates the notes from the commits.
+React and TypeScript render the same locally packaged screens on web, Capacitor and Electron. Domain functions calculate dates, prayer times and reading positions. Validated stores retain settings and history. Adapters isolate notifications, sensors and desktop IPC. [Architecture](ARCHITECTURE.md) · [Design system](DESIGN_SYSTEM.md).
 
-```bash
-git tag v2.0.2
-git push origin v2.0.2
-```
+City search, Quran text, tafsir and adhkar work after the initial cache completes. Recitation requests disclose network metadata to MP3Quran. Optional verified desktop update checks contact GitHub when configured. GPS may involve the operating system's location service. Exports can contain private details. Use a password for encrypted backups. See [security and private reporting](SECURITY.md).
 
-Android only installs an update over an app signed with the same key. To sign releases with your
-own key, create a keystore once and add four repository secrets (Settings → Secrets and variables →
-Actions): `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them the release contains a debug-signed APK,
-which installs but cannot be updated in place by a later release.
-
-The workflow checks every signed build against the SHA-256 of the release certificate
-(`RELEASE_CERTIFICATE_SHA256` at the top of `.github/workflows/android.yml`) and refuses to publish
-an APK signed with any other key. If you fork the project and sign with your own key, put your
-certificate's fingerprint there.
-
-### Website
-
-`site/` holds the landing page: one static template, its wording in English and Arabic, the photo
-of a phone that frames the app preview, and a
-stylesheet. `npm run site` renders it with the app's own design tokens, fonts, icons and logo, and
-places the built web app under `/app/`, so `dist-site/` can be published as is. The page uses no
-JavaScript.
-
-The **Website** workflow builds it on every push to `main` and publishes it to GitHub Pages once
-Pages is enabled for the repository (Settings → Pages → Source: GitHub Actions).
-
-## Project structure
-
-```
-src/
-  app/          App root, router, service worker registration
-  pages/        One file per screen (lazy-loaded)
-  components/   Reusable UI: AppHeader, navigation, PrayerCard, DhikrCard, QiblahCompass, Calendar…
-  hooks/        React hooks that connect components to stores and services
-  domain/       Pure logic with no UI or browser APIs: prayer times, schedule, qibla, Hijri, search
-  services/     Device and platform access: location, notifications, audio, compass, widgets, storage
-  stores/       Persistent state (settings, location, Quran, adhkar), validated on load
-  data/         Static content: adhkar, surah index, reciters, tafsir credits
-  i18n/         English and Arabic strings and formatting
-  theme/        Design tokens, MUI theme, fonts
-public/         Quran text and tafsir (one file per surah), the city list, the adhan, icons
-site/           Landing page template, wording and styles
-scripts/        Data, icon and site generators
-android/        Capacitor Android project, including the widgets
-```
-
-A few rules keep it maintainable:
-
-- `domain/` never imports from React, the DOM or `services/`. It is covered by unit tests.
-- Components do not call browser APIs directly; they go through `services/` and `hooks/`.
-- Adding a prayer calculation method is one entry in `src/domain/prayer/methods.ts` plus its label;
-  adding a reciter is one entry in `src/data/reciters.ts`.
-- Anything read from storage passes through a sanitizer, so damaged data cannot crash the app.
-- The widgets calculate nothing: the app hands them a ready-to-display schedule, so they always
-  agree with it.
-
-## Design
-
-A minimal design system built on the MUI theme (`src/theme`): neutral surfaces, one calm green
-accent, hairlines instead of shadows, and moderate corner radii. Type is Alexandria for headings,
-Tajawal for body text, Anton for Latin display text and numerals, and Amiri Quran for the Quran and
-adhkar. All icons are SVG. Layouts use safe-area insets and fluid sizes, with bottom navigation on
-phones and a side rail on larger screens. The landing page and the Android widgets use the same
-colours.
-
-## Data and credits
-
-- **Quran text**: the Uthmani text of the [Tanzil Project](https://tanzil.net) (version 1.1,
-  Creative Commons Attribution 3.0), with pause marks, sajdah signs and rub-el-hizb signs. It is
-  used verbatim, as Tanzil's terms require: `npm run data:quran` downloads it, checks the surah
-  and ayah counts and a checksum of the whole text, and writes it out unchanged together with
-  Tanzil's notice (`public/data/quran/NOTICE.txt`). The app credits Tanzil with a link in its
-  settings. The text is never edited by hand.
-- **Tafsir**: [Al-Mukhtasar](https://tafsir.net/) (المختصر في تفسير القرآن الكريم), Arabic and
-  English, published by the Tafsir Center for Quranic Studies. `npm run data:tafsir` copies it
-  verbatim from the pinned export, checks every surah, and writes it beside the publisher's notice
-  (`public/data/tafsir/NOTICE.txt`). An ayah that edition leaves without its own note stays empty.
-  The text is never edited by hand, and it is not a summary written for this app.
-- **Recitations**: each reciter's complete murattal recording in the
-  [mp3quran.net](https://www.mp3quran.net) library, streamed one surah at a time, so a surah is
-  always in a single voice. The ayah timings that let the text follow the audio come from the same
-  library (`npm run data:recitation`) and are bundled in `public/data/recitation`. Every surah was
-  checked against its audio, and the few whose published timings did not fit were corrected
-  (`scripts/recitation-corrections.json`).
-- **Calculation methods**: the parameters of the methods that adhan-js does not include (Gulf,
-  Jordan, Morocco, Algeria, Tunisia) are those listed by [AlAdhan](https://aladhan.com/calculation-methods).
-- **Adhan**: recorded by Mishary Rashid Alafasy, obtained from the
-  [AlAdhan](https://aladhan.com) audio collection (`public/audio/adhan.mp3`). The source does not
-  state a licence for the recording; replace the file if you redistribute the app under terms that
-  require one.
-- **Prayer times**: [adhan-js](https://github.com/batoulapps/adhan-js) by Batoul Apps (MIT).
-- **Magnetic declination**: World Magnetic Model via [geomagnetism](https://github.com/naturalatlas/geomagnetism) (Apache-2.0).
-- **City list**: derived from [city-timezones](https://github.com/kevinroberts/city-timezones) (MIT).
-- **Fonts**: Alexandria, Tajawal, Anton and Amiri Quran, all under the SIL Open Font License,
-  bundled through [Fontsource](https://fontsource.org).
-- **Adhkar**: from the Quran and the collections of hadith cited beside each one.
-
-If you find a mistake in any religious text, please open an issue; corrections are a priority.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and the
-[security policy](SECURITY.md).
-
-## License
-
-Al-Muslim is free software, released under the
-[GNU General Public License v3.0](LICENSE).
-
-Developed by **Zyad Mohamed** · <https://github.com/fut0r/al-muslim>
+Developed by [Zyad Mohamed](https://github.com/fut0r) and [ArabDev](https://arabdev.site/). [Contribute](CONTRIBUTING.md) · [Source code licence](LICENSE) · [Tanzil text](https://tanzil.net/) · [Data and rights](DATA_SOURCES.md) · [Third-party notices](THIRD_PARTY_LICENSES.md) · [Artwork](ASSET_CREDITS.md).

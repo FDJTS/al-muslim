@@ -1,69 +1,103 @@
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import type { ReactNode } from 'react';
-import { LAYOUT, gutter } from '@/theme/tokens';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useI18n } from '@/i18n';
+import { usePageTitle } from '@/hooks/useDeviceFeatures';
 
-/** Centres page content and keeps it clear of notches and rounded corners. */
-export function PageContent({ children, gap = 3 }: { children: ReactNode; gap?: number }) {
+export function useCopy() {
+  const { language } = useI18n();
+  return (en: string, ar: string) => (language === 'ar' ? ar : en);
+}
+export function Page({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+  const { t } = useI18n();
+  usePageTitle(title, t('app.name'));
   return (
-    <Box
-      sx={{
-        mx: 'auto',
-        width: '100%',
-        maxWidth: LAYOUT.contentMaxWidth,
-        display: 'flex',
-        flexDirection: 'column',
-        gap,
-        pt: 1,
-        pb: 3,
-        px: gutter(),
-      }}
-    >
+    <div className="stack">
+      <div className="between pageTitle">
+        <h1>{title}</h1>
+        {actions}
+      </div>
       {children}
-    </Box>
+    </div>
   );
 }
-
-/** A labelled group of content. The label is a real heading for screen readers. */
-export function Section({
-  title,
-  action,
-  children,
+export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const name = useId();
+  const { t } = useI18n();
+  useEffect(() => {
+    const modal = ref.current!;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+  return (
+    <dialog
+      aria-labelledby={name}
+      ref={ref}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const box = e.currentTarget.getBoundingClientRect();
+          if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
+            onClose();
+        }
+      }}
+    >
+      <div className="stack">
+        <div className="between">
+          <h2 id={name}>{title}</h2>
+          <button className="icon" aria-label={t('common.close')} onClick={onClose}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export function Toggle({
+  label,
+  hint,
+  checked,
+  onChange,
 }: {
-  title?: string;
-  action?: ReactNode;
-  children: ReactNode;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
 }) {
   return (
-    <Box component="section">
-      {(title || action) && (
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 36, mb: 0.5 }}>
-          {title && (
-            <Typography variant="overline" component="h2" color="textSecondary">
-              {title}
-            </Typography>
-          )}
-          {action}
-        </Box>
-      )}
-      {children}
-    </Box>
+    <label className="item">
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <input role="switch" type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
   );
 }
-
-/** A quiet bordered surface for grouped rows. Not every block needs one. */
-export function Surface({ children }: { children: ReactNode }) {
+export function Choice<T extends string>({
+  value,
+  options,
+  label,
+  onChange,
+  text,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  onChange: (value: T) => void;
+  text: (value: T) => string;
+}) {
   return (
-    <Box
-      sx={{
-        bgcolor: 'background.paper',
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
-        overflow: 'hidden',
-      }}
-    >
-      {children}
-    </Box>
+    <label className="item">
+      <span>{label}</span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((item) => (
+          <option key={item} value={item}>
+            {text(item)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

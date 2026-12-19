@@ -1,0 +1,62 @@
+appId: site.arabdev.almuslim
+productName: Al-Muslim
+directories:
+  output: desktop/artifacts
+asar: true
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+npmRebuild: false
+beforePack: desktop/before-pack.cjs
+files:
+  - dist/**/*
+  - desktop/out/*.cjs
+  - desktop/out/update-key.txt
+  - "!desktop/out/sign.cjs"
+  - desktop/widget/**/*
+  - brand/desktop/*
+  - LICENSE
+  - NOTICE
+  - ASSET_CREDITS.md
+  - THIRD_PARTY_LICENSES.md
+  - DATA_SOURCES.md
+  - "!node_modules/**/*"
+artifactName: Al-Muslim-${version}-${os}-${arch}.${ext}
+win:
+  icon: brand/desktop/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  createStartMenuShortcut: true
+  createDesktopShortcut: true
+mac:
+  category: public.app-category.reference
+  icon: brand/desktop/icon.icns
+  hardenedRuntime: true
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+linux:
+  # All targets below ship x64. The updater and the signing manifest share one
+  # spelling even though Linux packaging tools use amd64 and x86_64.
+  artifactName: Al-Muslim-${version}-linux-x64.${ext}
+  category: Education
+  maintainer: Zyad Mohamed
+  icon: brand/desktop/icon.png
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]

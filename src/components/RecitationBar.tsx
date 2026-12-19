@@ -1,166 +1,266 @@
-import CloseOutlined from '@mui/icons-material/CloseOutlined';
-import PauseOutlined from '@mui/icons-material/PauseOutlined';
-import PlayArrowOutlined from '@mui/icons-material/PlayArrowOutlined';
-import RepeatOutlined from '@mui/icons-material/RepeatOutlined';
-import SkipNextOutlined from '@mui/icons-material/SkipNextOutlined';
-import SkipPreviousOutlined from '@mui/icons-material/SkipPreviousOutlined';
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
-import { useTheme } from '@mui/material/styles';
-import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { nextAyahRepeat, type AyahRepeat } from '@/domain/playback';
-import type { Recitation } from '@/hooks/useRecitation';
+import { useState, useSyncExternalStore, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { Pause, Play, SkipForward, SkipBack, X, SlidersHorizontal } from 'lucide-react';
+import { Link } from 'react-router';
+import { AYAH_REPEAT_OPTIONS, type AyahRepeat } from '@/domain/playback';
+import { getReciter, RECITER_IDS } from '@/data/reciters';
+import { PlayerContext } from '@/hooks/useRecitation';
+import { useMediaControls } from '@/hooks/useMediaControls';
+import { useNow } from '@/hooks/useNow';
+import { RecitationPlayer } from '@/services/recitationPlayer';
+import { loadRecitation } from '@/services/recitationRepository';
+import { recordFault } from '@/services/diagnostics';
+import { getSurah } from '@/services/quranRepository';
 import { useI18n } from '@/i18n';
-import { LAYOUT, SAFE_AREA, gutter } from '@/theme/tokens';
-import { PlaybackVolume } from './PlaybackVolume';
+import { useSettings, updateSettings } from '@/stores/settings';
+import { useJournal, updateJournal, journalStore } from '@/stores/journal';
+import { surahDisplayName } from './quran';
+import { Choice, Dialog, useCopy } from './Page';
+import styles from './player.module.css';
 
-/** Height the bar occupies, so the page can leave room for it. */
-export const RECITATION_BAR_SPACE = 120;
-
-interface RecitationBarProps {
-  recitation: Recitation;
-  reciterName: string;
-  /** Whether the surah opens with a basmalah that is not one of its ayahs. */
-  basmalah: boolean;
-  repeat: AyahRepeat;
-  volume: number;
-  onRepeat(next: AyahRepeat): void;
-  onVolume(next: number): void;
-  onChooseReciter(): void;
+function Progress({ player }: { player: RecitationPlayer }) {
+  useNow(1000);
+  const c = useCopy(),
+    { position, duration } = player.getProgress();
+  const time = (sec: number) => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+  return duration ? (
+    <div className={styles.seek} dir="ltr">
+      <small>{time(position)}</small>
+      <input
+        type="range"
+        aria-label={c('Seek', 'موضع التشغيل')}
+        min={0}
+        step=".25"
+        max={duration}
+        value={position}
+        onChange={(e) => player.seekTo(Number(e.target.value))}
+      />
+      <small>{time(duration)}</small>
+    </div>
+  ) : null;
 }
-
-/**
- * Playback controls for listening to the surah. It sits above the bottom
- * navigation while something is playing and disappears when playback stops.
- * Repeat and volume live here, with the rest of the player.
- */
-export function RecitationBar({
-  recitation,
-  reciterName,
-  basmalah,
-  repeat,
-  volume,
-  onRepeat,
-  onVolume,
-  onChooseReciter,
-}: RecitationBarProps) {
-  const { t } = useI18n();
-  const theme = useTheme();
-  const wide = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
-  const { state } = recitation;
-  if (state.status === 'idle' || state.ayah === null) return null;
-
-  const failed = state.status === 'error';
-  const playing = state.status === 'playing' || state.status === 'loading';
-  const place = state.leadIn && basmalah ? t('quran.basmalah') : t('quran.playingAyah', { ayah: state.ayah });
-  const repetition =
-    repeat === 1 ? null : repeat === 0 ? t('quran.repeatLooping') : t('quran.repeatProgress', { current: state.take, count: repeat });
-  const detail = failed
-    ? t(state.error === 'offline' ? 'quran.audioOffline' : 'quran.audioFailed')
-    : state.status === 'loading'
-      ? t('quran.audioLoading')
-      : repetition
-        ? `${place} · ${repetition}`
-        : place;
-  const repeatLabel =
-    repeat === 0 ? t('quran.repeatForever') : repeat === 1 ? t('quran.repeatOnce') : t('quran.repeatTimes', { count: repeat });
-
+export function ReciterChoice() {
+  const { reciter } = useSettings(),
+    { t, language } = useI18n();
   return (
-    <Box
-      role="region"
-      aria-label={t('quran.listen')}
-      sx={{
-        position: 'fixed',
-        insetInline: 0,
-        bottom: wide ? `calc(${SAFE_AREA.bottom} + 12px)` : `calc(${LAYOUT.bottomNavHeight}px + ${SAFE_AREA.bottom} + 8px)`,
-        zIndex: 'appBar',
-        px: gutter(8),
-        paddingInlineStart: wide ? `${LAYOUT.railWidth + 8}px` : undefined,
-        pointerEvents: 'none',
-      }}
-    >
-      <Box
-        sx={{
-          pointerEvents: 'auto',
-          mx: 'auto',
-          maxWidth: LAYOUT.contentMaxWidth,
-          display: 'flex',
-          flexDirection: 'column',
-          px: 0.5,
-          py: 0.25,
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: failed ? 'error.main' : 'divider',
-          borderRadius: 1,
-        }}
+    <Choice
+      label={t('quran.reciter')}
+      value={reciter}
+      onChange={(value) => updateSettings({ reciter: value })}
+      text={(key) => getReciter(key).name[language]}
+      options={RECITER_IDS}
+    />
+  );
+}
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const [player] = useState(() => new RecitationPlayer());
+  const [surah, setSurah] = useState(1),
+    [full, expand] = useState(false),
+    [speed, rate] = useState(1),
+    [minutes, sleep] = useState(0),
+    [loop, repeating] = useState(false);
+  const { reciter, playbackVolume, ayahRepeat } = useSettings(),
+    { queue } = useJournal();
+  const state = useSyncExternalStore(player.subscribe, player.getState, player.getState);
+  const i = useI18n(),
+    { t, language } = i,
+    c = useCopy(),
+    artist = getReciter(reciter).name[language];
+  const info = getSurah(surah)!,
+    name = surahDisplayName(i, info);
+  const title = state.leadIn
+    ? name + ' · ' + t('quran.basmalah')
+    : t('quran.ayahRef', { surah: name, ayah: state.ayah ?? 1 });
+  const start = useCallback(
+    (id: number, ayah: number, to?: number) => {
+      const count = getSurah(id)?.ayahs;
+      if (!count || ayah < 1 || ayah > count || (to !== undefined && (to < ayah || to > count))) return;
+      player.stop();
+      setSurah(id);
+      repeating(to !== undefined);
+      player.setLoop(to ? { from: ayah, to } : null);
+      player.play(() => loadRecitation(reciter, id), ayah);
+    },
+    [player, reciter],
+  );
+  const stop = useCallback(() => {
+    player.stop();
+    sleep(0);
+    expand(false);
+  }, [player]);
+  const controls = useMemo(
+    () => ({
+      pause: () => player.pause(),
+      resume: () => player.resume(),
+      stop,
+      next: () => player.next(),
+      previous: () => player.previous(),
+      progress: () => player.getProgress(),
+      seekTo: (n: number) => player.seekTo(n),
+    }),
+    [player, stop],
+  );
+  useEffect(() => () => player.stop(), [player]);
+  useEffect(() => {
+    player.setRepeat(ayahRepeat);
+    player.setVolume(playbackVolume);
+    player.setRate(speed);
+  }, [player, ayahRepeat, playbackVolume, speed]);
+  useEffect(() => {
+    if (!minutes) return;
+    const timer = window.setTimeout(stop, minutes * 60000);
+    return () => window.clearTimeout(timer);
+  }, [minutes, stop]);
+  useEffect(() => {
+    player.setFinishListener(() => {
+      const [next, ...rest] = journalStore.get().queue;
+      if (next) {
+        updateJournal({ queue: rest });
+        start(next, 1);
+      } else stop();
+    });
+    return () => player.setFinishListener();
+  }, [player, start, stop]);
+  useEffect(() => {
+    if (state.status === 'playing' && state.ayah) updateJournal({ lastAudio: { surah, ayah: state.ayah } });
+    if (state.status === 'error') recordFault('playback');
+  }, [state.status, state.ayah, surah]);
+  const lastReciter = useRef(reciter);
+  useEffect(() => {
+    if (lastReciter.current === reciter) return;
+    lastReciter.current = reciter;
+    const previous = player.getState();
+    if (previous.status !== 'idle' && previous.ayah) player.changeSource(() => loadRecitation(reciter, surah));
+  }, [player, reciter, surah]);
+  const labels = {
+    channel: t('quran.playerChannel'),
+    play: t('quran.play'),
+    pause: t('quran.pause'),
+    stop: t('quran.stopListening'),
+    next: t('quran.nextAyah'),
+    previous: t('quran.previousAyah'),
+  };
+  useMediaControls(
+    { ...controls, state, ayah: state.ayah, playFrom: (ayah) => start(surah, ayah) },
+    { title, artist, album: t('quran.title'), hasNext: (state.ayah ?? 0) < info.ayahs, labels },
+  );
+  const playing = state.status === 'playing';
+  const buttons = (
+    <div className="row" dir="ltr">
+      <button className="icon" onClick={controls.previous} aria-label={labels.previous}>
+        <SkipBack />
+      </button>
+      <button
+        className="primary"
+        disabled={state.status === 'loading'}
+        onClick={playing ? controls.pause : controls.resume}
+        aria-label={playing ? labels.pause : labels.play}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-          <ButtonBase
-            onClick={onChooseReciter}
-            aria-label={t('quran.changeReciter', { name: reciterName })}
-            sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'start', px: 1.25, py: 0.5, borderRadius: 1 }}
-          >
-            <Typography variant="subtitle2" component="span" noWrap sx={{ display: 'block' }}>
-              {reciterName}
-            </Typography>
-            <Typography
-              variant="caption"
-              component="span"
-              color={failed ? 'error' : 'textSecondary'}
-              role={failed ? 'alert' : 'status'}
-              noWrap={!failed}
-              sx={{ display: 'block' }}
-            >
-              {detail}
-            </Typography>
-          </ButtonBase>
-          <IconButton onClick={recitation.stop} aria-label={t('quran.stopListening')} color="inherit">
-            <CloseOutlined />
-          </IconButton>
-        </Box>
-
-        {/* Transport controls keep their usual left-to-right order in every language. */}
-        <Box dir="ltr" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
-          <PlaybackVolume volume={volume} onChange={onVolume} />
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <IconButton
-              onClick={() => onRepeat(nextAyahRepeat(repeat))}
-              aria-label={repeatLabel}
-              aria-pressed={repeat !== 1}
-              color={repeat !== 1 ? 'primary' : 'inherit'}
-            >
-              <RepeatOutlined />
-            </IconButton>
-            <Typography
-              variant="caption"
-              aria-hidden
-              sx={{ minWidth: 32, textAlign: 'center', color: repeat !== 1 ? 'primary.main' : 'text.secondary' }}
-            >
-              {repeat === 0 ? t('quran.repeatContinuous') : repeat}
-            </Typography>
-            <IconButton onClick={recitation.previous} aria-label={t('quran.previousAyah')} color="inherit">
-              <SkipPreviousOutlined />
-            </IconButton>
-            <IconButton
-              onClick={playing ? recitation.pause : recitation.resume}
-              aria-label={playing ? t('quran.pause') : t('quran.play')}
-              color="primary"
-              sx={{ position: 'relative' }}
-            >
-              {playing ? <PauseOutlined /> : <PlayArrowOutlined />}
-              {state.status === 'loading' && (
-                <CircularProgress size={40} thickness={2} aria-hidden sx={{ position: 'absolute', inset: 2 }} />
-              )}
-            </IconButton>
-            <IconButton onClick={recitation.next} aria-label={t('quran.nextAyah')} color="inherit">
-              <SkipNextOutlined />
-            </IconButton>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+        {playing ? <Pause /> : <Play />}
+      </button>
+      <button
+        className="icon"
+        disabled={state.ayah === info.ayahs}
+        onClick={controls.next}
+        aria-label={labels.next}
+      >
+        <SkipForward />
+      </button>
+    </div>
+  );
+  const detail =
+    state.status === 'error'
+      ? t(state.error === 'offline' ? 'quran.audioOffline' : 'quran.audioFailed')
+      : state.status === 'loading'
+        ? t('quran.audioLoading')
+        : artist;
+  return (
+    <PlayerContext.Provider value={{ surah, ayah: state.ayah, start }}>
+      {children}
+      {state.status !== 'idle' && (
+        <section className={styles.bar} aria-label={labels.channel} data-player>
+          <Link to={'/quran/' + surah + '?ayah=' + state.ayah}>
+            {title}
+            <small role="status">{detail}</small>
+          </Link>
+          {buttons}
+          <div className="row">
+            <button className="icon" aria-label={labels.channel} onClick={() => expand(true)}>
+              <SlidersHorizontal />
+            </button>
+            <button className="icon" aria-label={labels.stop} onClick={stop}>
+              <X />
+            </button>
+          </div>
+          {full && (
+            <Dialog title={labels.channel} onClose={() => expand(false)}>
+              <img className="heroArt" alt="" src="./art/quran.svg" />
+              <div className="center">
+                <h2>{title}</h2>
+                <small>{detail}</small>
+              </div>
+              <Progress player={player} />
+              <div className="center">{buttons}</div>
+              <ReciterChoice />
+              <label>
+                {t('quran.volume')}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value={playbackVolume}
+                  onChange={(e) => updateSettings({ playbackVolume: Number(e.target.value) })}
+                />
+              </label>
+              <label className="item">
+                {c('Speed', 'السرعة')}
+                <select value={speed} onChange={(e) => rate(Number(e.target.value))}>
+                  {[0.5, 0.75, 1, 1.25, 1.5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}×
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="item">
+                {t('quran.repeatAyah')}
+                <select
+                  value={ayahRepeat}
+                  onChange={(e) => updateSettings({ ayahRepeat: Number(e.target.value) as AyahRepeat })}
+                >
+                  {AYAH_REPEAT_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {n || t('quran.repeatContinuous')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                aria-pressed={loop}
+                onClick={() => {
+                  player.setLoop(loop ? null : { from: 1, to: info.ayahs });
+                  repeating(!loop);
+                }}
+              >
+                {loop ? c('Stop range loop', 'إيقاف تكرار المقطع') : c('Loop surah', 'تكرار السورة')}
+              </button>
+              <label className="item">
+                {c('Sleep timer (minutes)', 'مؤقت النوم بالدقائق')}
+                <select value={minutes} onChange={(e) => sleep(Number(e.target.value))}>
+                  {[0, 5, 15, 30, 60].map((n) => (
+                    <option key={n} value={n}>
+                      {n || c('Off', 'متوقف')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Link onClick={() => expand(false)} to="/quran">
+                {c('Listening queue', 'قائمة الاستماع')} · {queue.length}
+              </Link>
+            </Dialog>
+          )}
+        </section>
+      )}
+    </PlayerContext.Provider>
   );
 }

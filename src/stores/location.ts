@@ -17,12 +17,13 @@ export interface SavedLocation {
   name?: string;
   nameAr?: string;
   countryCode?: string;
-  /** Set for a chosen city; otherwise the device time zone applies. */
+  /** Chosen city or confirmed manual time zone. GPS and unzoned legacy data follow the device. */
   timeZone?: string;
   updatedAt: number;
 }
 
-const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value.slice(0, 120) : undefined);
+const text = (value: unknown) =>
+  typeof value === 'string' && value.trim() !== '' ? value.slice(0, 120) : undefined;
 
 export function sanitizeLocation(raw: unknown): SavedLocation | null {
   const data = asRecord(raw);

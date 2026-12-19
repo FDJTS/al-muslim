@@ -1,455 +1,468 @@
-import AddOutlined from '@mui/icons-material/AddOutlined';
-import RemoveOutlined from '@mui/icons-material/RemoveOutlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
-import Snackbar from '@mui/material/Snackbar';
-import Typography from '@mui/material/Typography';
-import { useEffect, useId, useState } from 'react';
-import { useAdhanState } from '@/components/AdhanBanner';
-import { AppHeader } from '@/components/AppHeader';
-import { useCalculationSettings } from '@/components/CalculationSettings';
-import { LocationDialog, locationLabel } from '@/components/LocationDialog';
-import { formatMoment, NotificationStatusDialog } from '@/components/NotificationStatusDialog';
-import { PageContent } from '@/components/Page';
-import { ChoiceDialog, SegmentedControl, SettingItem, SettingsSection, SwitchItem } from '@/components/settings';
-import { TAFSIR } from '@/data/tafsir';
-import { getReciter, RECITERS } from '@/data/reciters';
-import { OBLIGATORY_PRAYER_IDS } from '@/domain/prayer/types';
-import { TOTAL_AYAHS } from '@/domain/quran/types';
-import { usePageTitle } from '@/hooks/useDeviceFeatures';
-import { saveDeviceLocation } from '@/hooks/useLocationActions';
-import { useNotificationControls } from '@/hooks/useNotificationControls';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { ArrowUp, ArrowDown, Check, ChevronLeft } from 'lucide-react';
+import { Choice, Page, Toggle, useCopy } from '@/components/Page';
+import { usePreferences, includesQuery } from '@/components/preferences';
+import { LocationDialog } from '@/components/LocationDialog';
+import { Reliability } from '@/components/NotificationStatusDialog';
+import { ReciterChoice } from '@/components/RecitationBar';
+import { BackupSettings } from '@/components/BackupSettings';
 import { useI18n } from '@/i18n';
-import { adhanPlayer } from '@/services/adhanPlayer';
-import { countryName } from '@/services/cities';
-import { locationPermission, type LocationPermission } from '@/services/geolocation';
+import { formatLocation } from '@/i18n/format';
+import { useCalculation } from '@/hooks/usePrayerTimes';
+import { CALCULATION_METHOD_IDS } from '@/domain/prayer/methods';
+import { PRAYER_IDS, MADHABS } from '@/domain/prayer/types';
+import { useSettings, updateSettings, THEME_PREFERENCES, LANGUAGES, type HomeSection } from '@/stores/settings';
+import { useSavedLocation, locationStore } from '@/stores/location';
+import { useJournal, updateJournal } from '@/stores/journal';
+import { resetReadingProgress } from '@/stores/quran';
+import { pinWidget, widgetsSupported } from '@/services/widgets';
+import { isNative } from '@/services/platform';
 import { hapticsSupported } from '@/services/haptics';
-import { notificationOptions, notifications } from '@/services/notifications';
 import { wakeLockSupported } from '@/services/wakeLock';
-import { pinWidget, widgetsSupported, type WidgetKind } from '@/services/widgets';
-import { useSavedLocation } from '@/stores/location';
-import { resetReadingProgress, totalAyahsRead, useQuranState } from '@/stores/quran';
-import {
-  HIJRI_ADJUSTMENT_RANGE,
-  LANGUAGES,
-  NOTIFICATION_SOUNDS,
-  THEME_PREFERENCES,
-  updateNotificationSettings,
-  updateSettings,
-  useSettings,
-} from '@/stores/settings';
-import { LAYOUT, SAFE_AREA } from '@/theme/tokens';
+import { DesktopSettings } from '@/desktop/DesktopSettings';
+import styles from './SettingsPage.module.css';
 
-const REPOSITORY_URL = 'https://github.com/fut0r/Al-Muslim';
-/** The source of the Quran text, which asks for a link back to it. */
-const TANZIL_URL = 'https://tanzil.net/';
-
-const PERMISSION_LABELS = {
-  granted: 'settings.permissionGranted',
-  denied: 'settings.permissionDenied',
-  prompt: 'settings.permissionPrompt',
-  unknown: 'settings.permissionUnknown',
-} as const;
-
-export default function SettingsPage() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const settings = useSettings();
-  const location = useSavedLocation();
-  const notification = useNotificationControls();
-  const calculation = useCalculationSettings();
-  const adhan = useAdhanState();
-  const ayahsRead = totalAyahsRead(useQuranState());
-  const resetTitleId = useId();
-  const [dialog, setDialog] = useState<'location' | 'reciter' | 'resetReading' | 'notificationStatus' | null>(null);
-  const [permission, setPermission] = useState<LocationPermission>('unknown');
-  const [message, setMessage] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  usePageTitle(t('settings.title'), t('app.name'));
-
-  useEffect(() => {
-    let cancelled = false;
-    void locationPermission().then((state) => {
-      if (!cancelled) setPermission(state);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [location]);
-
-  const notificationsOn = settings.notifications.enabled && notification.permission === 'granted';
-  const status = notification.status;
-
-  const notificationHint =
-    notification.permission === 'unsupported'
-      ? t(notifications.deliversWhenClosed ? 'settings.notificationsUnavailable' : 'settings.notificationsUnsupported')
-      : notification.permission === 'denied'
-        ? t(notifications.openSettings ? 'settings.notificationsDeniedNative' : 'settings.notificationsDenied')
-        : !location
-          ? t('settings.notificationsNeedLocation')
-          : notifications.deliversWhenClosed
-            ? t('settings.notificationsNativeHint')
-            : t('settings.notificationsWebHint');
-
-  // One line saying where things stand; the dialog has the rest.
-  const statusSummary = !status
-    ? undefined
-    : !notificationsOn
-      ? t('settings.statusOff')
-      : status.channelBlocked
-        ? t('settings.statusMuted')
-        : status.pending > 0 && status.next
-          ? t('settings.statusScheduled', {
-              count: status.pending,
-              time: formatMoment(i18n, status.next, settings.hour12),
-            })
-          : t('settings.statusNothingScheduled');
-
-  const refreshLocation = async () => {
-    setRefreshing(true);
-    const failure = await saveDeviceLocation();
-    setRefreshing(false);
-    setMessage(failure ? t(`location.${failure}`) : t('location.updated'));
+function General() {
+  const s = useSettings(),
+    {
+      t,
+      dictionary: { settings: d },
+    } = useI18n(),
+    c = useCopy();
+  const names = {
+    reading: t('nav.quran'),
+    adhkar: t('nav.adhkar'),
+    calendar: t('nav.calendar'),
+    plans: c('Daily portion', 'ورد اليوم'),
+    day: c('My day', 'يومي'),
   };
-
-  const toggleAdhanPreview = async () => {
-    if (adhan.playing) {
-      adhanPlayer.stop();
-    } else if (!(await adhanPlayer.play())) {
-      setMessage(t('adhan.failed'));
-    }
+  const sections = s.order.filter((key) => key !== 'day' || s.myDay);
+  const move = (key: HomeSection, offset: number) => {
+    const next = [...sections],
+      index = next.indexOf(key);
+    next.splice(index, 1);
+    next.splice(index + offset, 0, key);
+    updateSettings({ order: s.myDay ? next : [...next, 'day'] });
   };
-
-  const turnOnNotifications = async () => {
-    const state = await notification.enable();
-    if (state === 'unsupported') setMessage(t('settings.notificationsUnavailable'));
-  };
-
-  const sendTestNotification = async () => {
-    try {
-      await notifications.sendTest(
-        { title: t('notification.testTitle'), body: t('notification.testBody'), label: t('app.name') },
-        notificationOptions(i18n, settings.notifications.sound),
-      );
-      setMessage(t('settings.testNotificationSent'));
-    } catch {
-      setMessage(t('settings.testNotificationFailed'));
-    }
-  };
-
-  const addWidget = async (widget: WidgetKind) => {
-    if (!(await pinWidget(widget))) setMessage(t('widgets.pinUnsupported'));
-  };
-
-  const reciter = getReciter(settings.reciter);
-  const adjustment = settings.hijriAdjustment;
-  const locationDetail = location
-    ? [
-        countryName(location.countryCode, i18n.language),
-        t(location.source === 'gps' ? 'location.sourceGps' : location.source === 'city' ? 'location.sourceCity' : 'location.sourceManual'),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : t('location.why');
-
   return (
     <>
-      <AppHeader title={t('settings.title')} />
-      <PageContent>
-        <SettingsSection title={t('settings.appearance')}>
-          <SettingItem label={t('settings.theme')} description={settings.theme === 'amoled' ? t('settings.themeAmoledHint') : undefined}>
-            <SegmentedControl
-              label={t('settings.theme')}
-              value={settings.theme}
-              onChange={(theme) => updateSettings({ theme })}
-              options={THEME_PREFERENCES.map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
-            />
-          </SettingItem>
-          <SettingItem label={t('settings.language')}>
-            <SegmentedControl
-              label={t('settings.language')}
-              value={settings.language}
-              onChange={(language) => updateSettings({ language })}
-              options={LANGUAGES.map((value) => ({ value, label: t(`settings.languages.${value}`) }))}
-            />
-          </SettingItem>
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.prayer')}>
-          {calculation.rows}
-          <SettingItem label={t('settings.timeFormat')}>
-            <SegmentedControl
-              label={t('settings.timeFormat')}
-              value={settings.hour12 ? '12' : '24'}
-              onChange={(value) => updateSettings({ hour12: value === '12' })}
-              options={[
-                { value: '12', label: t('settings.hour12') },
-                { value: '24', label: t('settings.hour24') },
-              ]}
-            />
-          </SettingItem>
-          <SettingItem
-            label={t('settings.hijriAdjustment')}
-            description={t('settings.hijriAdjustmentHint')}
-            control={
-              <Box role="group" aria-label={t('settings.hijriAdjustment')} sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                <IconButton
-                  size="small"
-                  aria-label="−1"
-                  disabled={adjustment <= HIJRI_ADJUSTMENT_RANGE.min}
-                  onClick={() => updateSettings({ hijriAdjustment: adjustment - 1 })}
-                >
-                  <RemoveOutlined fontSize="small" />
-                </IconButton>
-                <Typography
-                  variant="subtitle2"
-                  component="output"
-                  aria-live="polite"
-                  aria-label={
-                    adjustment === 0
-                      ? t('settings.hijriAdjustmentNone')
-                      : t('settings.hijriAdjustmentValue', { days: adjustment > 0 ? `+${adjustment}` : adjustment })
-                  }
-                  dir="ltr"
-                  sx={{ minWidth: 28, textAlign: 'center' }}
-                >
-                  {adjustment > 0 ? `+${adjustment}` : adjustment}
-                </Typography>
-                <IconButton
-                  size="small"
-                  aria-label="+1"
-                  disabled={adjustment >= HIJRI_ADJUSTMENT_RANGE.max}
-                  onClick={() => updateSettings({ hijriAdjustment: adjustment + 1 })}
-                >
-                  <AddOutlined fontSize="small" />
-                </IconButton>
-              </Box>
-            }
-          />
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.notifications')}>
-          <SwitchItem
-            label={t('settings.prayerNotifications')}
-            description={notificationHint}
-            checked={notificationsOn}
-            disabled={
-              notification.permission === null ||
-              (notification.permission === 'unsupported' && !notifications.deliversWhenClosed)
-            }
-            onChange={(checked) => (checked ? void turnOnNotifications() : notification.disable())}
-          />
-          {notificationsOn &&
-            OBLIGATORY_PRAYER_IDS.map((id) => (
-              <SwitchItem
-                key={id}
-                label={t('settings.notifyFor', { prayer: t(id === 'dhuhr' ? 'prayers.dhuhrAndJumuah' : `prayers.${id}`) })}
-                checked={settings.notifications.prayers[id]}
-                onChange={(checked) =>
-                  updateNotificationSettings({ prayers: { ...settings.notifications.prayers, [id]: checked } })
-                }
-              />
-            ))}
-          {notificationsOn && (
-            <SettingItem
-              label={t('settings.notificationSound')}
-              description={
-                settings.notifications.sound === 'adhan'
-                  ? notifications.deliversWhenClosed
-                    ? t('settings.adhanBy')
-                    : `${t('settings.adhanBy')} ${t('settings.adhanWebHint')}`
-                  : undefined
-              }
+      <div className="item">
+        {d.timeFormat}
+        <div className="segment">
+          {[true, false].map((hour12) => (
+            <button
+              key={String(hour12)}
+              aria-pressed={hour12 === s.hour12}
+              onClick={() => updateSettings({ hour12 })}
             >
-              <SegmentedControl
-                label={t('settings.notificationSound')}
-                value={settings.notifications.sound}
-                onChange={(sound) => updateNotificationSettings({ sound })}
-                options={NOTIFICATION_SOUNDS.map((value) => ({
-                  value,
-                  label: t(value === 'adhan' ? 'settings.soundAdhan' : 'settings.soundDefault'),
-                }))}
-              />
-            </SettingItem>
-          )}
-          {notificationsOn && settings.notifications.sound === 'adhan' && (
-            <SettingItem
-              label={adhan.playing ? t('adhan.stop') : t('settings.previewAdhan')}
-              onClick={() => void toggleAdhanPreview()}
-            />
-          )}
-          {notificationsOn && (
-            <SettingItem
-              label={t('settings.testNotification')}
-              description={t('settings.testNotificationHint')}
-              onClick={() => void sendTestNotification()}
-            />
-          )}
-          {notificationsOn && status?.channelBlocked && notifications.openSettings && (
-            <SettingItem
-              label={t('settings.categoryMuted')}
-              description={t('settings.categoryMutedHint')}
-              onClick={() => void notifications.openSettings?.()}
-            />
-          )}
-          {notificationsOn && status?.exactTiming === false && notifications.openExactAlarmSettings && (
-            <SettingItem
-              label={t('settings.exactAlarms')}
-              description={t('settings.exactAlarmsHint')}
-              onClick={() => void notifications.openExactAlarmSettings?.()}
-            />
-          )}
-          {notificationsOn && status?.batteryRestricted && notifications.openBatterySettings && (
-            <SettingItem
-              label={t('settings.allowBackground')}
-              description={t('settings.allowBackgroundHint')}
-              onClick={() => void notifications.openBatterySettings?.()}
-            />
-          )}
-          {status && (notifications.deliversWhenClosed || status.permission !== 'unsupported') && (
-            <SettingItem
-              label={t('settings.notificationStatus')}
-              description={statusSummary}
-              onClick={() => {
-                void notification.refresh();
-                setDialog('notificationStatus');
-              }}
-            />
-          )}
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.quran')}>
-          <SettingItem
-            label={t('quran.reciter')}
-            description={i18n.language === 'ar' ? reciter.name.ar : reciter.name.en}
-            onClick={() => setDialog('reciter')}
-          />
-          <SettingItem
-            label={t('settings.readingProgress')}
-            description={`${t('settings.readingProgressValue', { read: ayahsRead, total: TOTAL_AYAHS })} ${t('settings.readingProgressHint')}`}
-          />
-          {ayahsRead > 0 && <SettingItem label={t('settings.resetReading')} onClick={() => setDialog('resetReading')} />}
-        </SettingsSection>
-
-        {widgetsSupported && (
-          <SettingsSection title={t('widgets.title')}>
-            <SettingItem
-              label={t('widgets.addNext')}
-              description={t('widgets.addNextHint')}
-              onClick={() => void addWidget('next')}
-            />
-            <SettingItem
-              label={t('widgets.addTimes')}
-              description={t('widgets.addTimesHint')}
-              onClick={() => void addWidget('times')}
-            />
-          </SettingsSection>
-        )}
-
-        <SettingsSection title={t('settings.haptics')}>
-          <SwitchItem
-            label={t('settings.hapticFeedback')}
-            description={hapticsSupported ? undefined : t('settings.hapticsUnsupported')}
-            checked={settings.haptics && hapticsSupported}
-            disabled={!hapticsSupported}
-            onChange={(haptics) => updateSettings({ haptics })}
-          />
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.display')}>
-          <SwitchItem
-            label={t('settings.keepAwake')}
-            description={wakeLockSupported() ? t('settings.keepAwakeHint') : t('settings.keepAwakeUnsupported')}
-            checked={settings.keepAwake && wakeLockSupported()}
-            disabled={!wakeLockSupported()}
-            onChange={(keepAwake) => updateSettings({ keepAwake })}
-          />
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.location')}>
-          <SettingItem label={locationLabel(i18n, location)} description={locationDetail} onClick={() => setDialog('location')} />
-          <SettingItem label={t('settings.locationPermission')} value={t(PERMISSION_LABELS[permission])} />
-          {location?.source === 'gps' && (
-            <SettingItem
-              label={refreshing ? t('location.locating') : t('location.refresh')}
-              onClick={() => {
-                if (!refreshing) void refreshLocation();
-              }}
-            />
-          )}
-        </SettingsSection>
-
-        <SettingsSection title={t('settings.about')}>
-          <SettingItem label={t('settings.version')} value={__APP_VERSION__} />
-          <SettingItem label={t('settings.developer')} value={t('settings.developerName')} />
-          <SettingItem label={t('settings.openSource')} description={t('settings.openSourceValue')} />
-          <SettingItem label={t('settings.license')} description={t('settings.licenseValue')} />
-          <SettingItem label={t('settings.repository')} description={t('settings.repositoryValue')} href={REPOSITORY_URL} />
-          <SettingItem label={t('settings.privacy')} description={t('settings.privacyValue')} />
-          <SettingItem label={t('settings.quranText')} description={t('settings.quranTextValue')} href={TANZIL_URL} />
-          <SettingItem label={t('settings.tafsir')} description={t('settings.tafsirValue')} href={TAFSIR.url} />
-          <SettingItem label={t('settings.credits')} description={t('settings.creditsValue')} />
-        </SettingsSection>
-      </PageContent>
-
-      {calculation.dialogs}
-      <ChoiceDialog
-        open={dialog === 'reciter'}
-        title={t('quran.reciter')}
-        value={settings.reciter}
-        onChange={(value) => updateSettings({ reciter: value })}
-        onClose={() => setDialog(null)}
-        note={t('quran.audioNote')}
-        options={RECITERS.map((item) => ({
-          value: item.id,
-          label: i18n.language === 'ar' ? item.name.ar : item.name.en,
-          description: i18n.language === 'ar' ? item.detail.ar : item.detail.en,
-        }))}
+              {hour12 ? d.hour12 : d.hour24}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Toggle
+        label={names.day}
+        hint={c('Keep a private, manual record of your day.', 'دوّن عباداتك يدويًا في سجل خاص.')}
+        checked={s.myDay}
+        onChange={(myDay) => updateSettings({ myDay })}
       />
-      <LocationDialog open={dialog === 'location'} onClose={() => setDialog(null)} />
-      <NotificationStatusDialog
-        open={dialog === 'notificationStatus'}
-        status={status}
-        enabledInApp={settings.notifications.enabled}
-        hour12={settings.hour12}
-        onRefresh={() => void notification.refresh()}
-        onCopied={() => setMessage(t('common.copied'))}
-        onClose={() => setDialog(null)}
+      {hapticsSupported && (
+        <Toggle label={d.hapticFeedback} checked={s.haptics} onChange={(haptics) => updateSettings({ haptics })} />
+      )}
+      <h3>{t('nav.home')}</h3>
+      <Toggle
+        label={c('Simple home', 'الرئيسية المبسطة')}
+        hint={c('Keep prayer times, Quran and adhkar.', 'عرض المواقيت والقرآن والأذكار فقط.')}
+        checked={s.home.simple}
+        onChange={(simple) => updateSettings({ home: { ...s.home, simple } })}
       />
-      <Dialog open={dialog === 'resetReading'} onClose={() => setDialog(null)} fullWidth maxWidth="xs" aria-labelledby={resetTitleId}>
-        <Box sx={{ p: 3 }}>
-          <Typography id={resetTitleId} variant="h2" component="h2">
-            {t('settings.resetReadingConfirm')}
-          </Typography>
-          <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-            {t('settings.resetReadingBody')}
-          </Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 3 }}>
-            <Button color="inherit" onClick={() => setDialog(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() => {
-                resetReadingProgress();
-                setDialog(null);
-                setMessage(t('settings.resetReadingDone'));
-              }}
-            >
-              {t('common.reset')}
-            </Button>
-          </Box>
-        </Box>
-      </Dialog>
-      <Snackbar
-        open={message !== null}
-        autoHideDuration={4000}
-        onClose={() => setMessage(null)}
-        message={message}
-        sx={{ bottom: `calc(${LAYOUT.bottomNavHeight}px + ${SAFE_AREA.bottom} + 12px) !important` }}
-      />
+      {!s.home.simple &&
+        sections.map((k, index) => (
+          <div className="item" key={k}>
+            <Toggle
+              label={names[k]}
+              checked={s.home[k]}
+              onChange={(v) => updateSettings({ home: { ...s.home, [k]: v } })}
+            />
+            <div className={styles.order}>
+              {[-1, 1].map((offset) => {
+                const label =
+                  (offset === 1 ? c('Move down', 'نقل لأسفل') : c('Move up', 'نقل لأعلى')) + ' · ' + names[k];
+                return (
+                  <button
+                    className="icon"
+                    key={offset}
+                    title={label}
+                    aria-label={label}
+                    disabled={!sections[index + offset]}
+                    onClick={() => move(k, offset)}
+                  >
+                    {offset === 1 ? <ArrowDown /> : <ArrowUp />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      <DesktopSettings panel="general" />
     </>
+  );
+}
+function Appearance() {
+  const { theme, palette } = useSettings(),
+    {
+      dictionary: { settings: d },
+    } = useI18n(),
+    c = useCopy();
+  return (
+    <>
+      <div className={styles.swatches} role="group" aria-label={d.theme}>
+        {THEME_PREFERENCES.map((k) => (
+          <button key={k} data-theme={k} aria-pressed={theme === k} onClick={() => updateSettings({ theme: k })}>
+            <span aria-hidden />
+            {d.themes[k]}
+            {theme === k && <Check aria-hidden />}
+          </button>
+        ))}
+      </div>
+      <h3>{c('Palette', 'الألوان')}</h3>
+      <div className={styles.palette}>
+        {(['forest', 'clay'] as const).map((k) => (
+          <button key={k} aria-pressed={palette === k} onClick={() => updateSettings({ palette: k })}>
+            {k === 'forest' ? c('Forest', 'الغابة') : c('Clay', 'الطين')}
+          </button>
+        ))}
+      </div>
+      <div className="item">
+        <span>
+          {c('Preview', 'معاينة')}
+          <small>{d.themes[theme]}</small>
+        </span>
+        <Link className="button primary" to="/">
+          {c('View home', 'افتح الرئيسية')}
+        </Link>
+      </div>
+    </>
+  );
+}
+function Places() {
+  const i = useI18n(),
+    c = useCopy(),
+    { t } = i,
+    location = useSavedLocation(),
+    { places } = useJournal();
+  const [city, open] = useState(false);
+  return (
+    <>
+      <div className="item">
+        <span>
+          {formatLocation(i, location)}
+          <small>{location && (location.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)}</small>
+          {location?.source === 'manual' && !location.timeZone && (
+            <small role="alert">
+              {c(
+                'This older location follows the device time zone. Enter the coordinates again to confirm the local time zone.',
+                'هذه الإحداثيات القديمة تتبع توقيت الجهاز. أدخلها مجددًا لتأكيد المنطقة الزمنية للموقع.',
+              )}
+            </small>
+          )}
+        </span>
+        <button onClick={() => open(true)}>{t('location.chooseCity')}</button>
+      </div>
+      <h3>{c('Travel', 'السفر')}</h3>
+      <small>
+        {c(
+          'Save a place, then switch cities here without using GPS.',
+          'احفظ موقعًا للتبديل بين المدن يدويًا دون استخدام GPS.',
+        )}
+      </small>
+      {location &&
+        !places.some(
+          (p) =>
+            p.latitude === location.latitude &&
+            p.longitude === location.longitude &&
+            p.timeZone === location.timeZone,
+        ) && (
+          <div className="item">
+            <button onClick={() => updateJournal({ places: [...places, location] })}>
+              {c('Save for travel', 'حفظ للسفر')}
+            </button>
+          </div>
+        )}
+      {places.map((p, k) => (
+        <div key={k} className="item">
+          <button onClick={() => locationStore.set(p)}>{formatLocation(i, p)}</button>
+          <button
+            className="plain danger"
+            onClick={() => updateJournal({ places: places.filter((_, n) => n !== k) })}
+          >
+            {t('common.clear')}
+          </button>
+        </div>
+      ))}
+      {city && <LocationDialog onClose={() => open(false)} />}
+    </>
+  );
+}
+function Calculations() {
+  const s = useSettings(),
+    i = useI18n(),
+    d = i.dictionary.settings,
+    c = useCopy(),
+    { method, madhab } = useCalculation();
+  return (
+    <>
+      <Toggle
+        label={d.autoCalculation}
+        hint={s.autoCalculation ? i.dictionary.methods[method] + ' · ' + i.dictionary.madhab[madhab] : undefined}
+        checked={s.autoCalculation}
+        onChange={(autoCalculation) => updateSettings({ autoCalculation })}
+      />
+      {!s.autoCalculation && (
+        <>
+          <Choice
+            label={d.method}
+            value={s.method}
+            options={CALCULATION_METHOD_IDS}
+            text={(m) => i.dictionary.methods[m]}
+            onChange={(method) => updateSettings({ method })}
+          />
+          <Choice
+            label={d.madhab}
+            value={s.madhab}
+            options={MADHABS}
+            text={(m) => i.dictionary.madhab[m]}
+            onChange={(madhab) => updateSettings({ madhab })}
+          />
+        </>
+      )}
+      <label className="item">
+        {d.hijriAdjustment}
+        <select value={s.hijriAdjustment} onChange={(e) => updateSettings({ hijriAdjustment: +e.target.value })}>
+          {[-2, -1, 0, 1, 2].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <h3>{c('Adjustments in minutes', 'التعديلات بالدقائق')}</h3>
+      <div className={styles.offsets}>
+        {PRAYER_IDS.map((k) => (
+          <label key={k}>
+            {i.dictionary.prayers[k]}
+            <select
+              value={s.offsets[k] ?? 0}
+              onChange={(e) => updateSettings({ offsets: { ...s.offsets, [k]: +e.target.value } })}
+            >
+              {Array.from({ length: 121 }, (_, n) => (
+                <option value={n - 60} key={n}>
+                  {n > 60 ? '+' : ''}
+                  {n - 60}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+function Updates() {
+  const c = useCopy(),
+    [message, note] = useState('');
+  const check = async () => {
+    try {
+      const worker = await navigator.serviceWorker.getRegistration();
+      if (!worker) throw new Error();
+      await worker.update();
+      note(
+        worker.installing || worker.waiting
+          ? c('An update is being prepared.', 'يجري تجهيز تحديث.')
+          : c('Check completed. No pending update.', 'اكتمل الفحص. لا يوجد تحديث معلّق.'),
+      );
+    } catch {
+      note(c('Could not check the web app. Check your connection.', 'تعذّر فحص تحديث الويب. تحقق من اتصالك.'));
+    }
+  };
+  return (
+    <div className="stack">
+      <bdi>Al-Muslim v{__APP_VERSION__}</bdi>
+      {window.alMuslimDesktop ? (
+        <DesktopSettings panel="updates" />
+      ) : isNative ? (
+        <p>
+          {c(
+            'Update through the same store or distribution channel you used to install the app.',
+            'حدّث التطبيق من المتجر أو جهة التثبيت الأصلية.',
+          )}
+        </p>
+      ) : (
+        <>
+          <p>
+            {c(
+              'The browser checks for new app files when you open Al-Muslim.',
+              'يتحقق المتصفح من ملفات التطبيق الجديدة عند فتح المسلم.',
+            )}
+          </p>
+          {'serviceWorker' in navigator && import.meta.env.PROD && (
+            <button onClick={check}>{c('Check for updates', 'التحقق من التحديثات')}</button>
+          )}
+        </>
+      )}
+      <p role="status">{message}</p>
+      <Link to="/whats-new">{c('What’s new', 'ما الجديد')}</Link>
+    </div>
+  );
+}
+export default function SettingsPage() {
+  const s = useSettings(),
+    i = useI18n(),
+    {
+      t,
+      dictionary: { settings: d },
+    } = i,
+    c = useCopy(),
+    groups = usePreferences();
+  const [message, say] = useState(''),
+    [query, search] = useState('');
+  const [params, select] = useSearchParams(),
+    target = params.get('find');
+  const active = groups.find((g) => g.key === target) ?? groups[0]!;
+  const visible = groups.filter((g) => includesQuery(query, [g.label, ...g.terms]));
+  return (
+    <Page
+      title={d.title}
+      actions={
+        target && (
+          <button className={'plain ' + styles.back} onClick={() => select({})}>
+            <ChevronLeft />
+            {t('common.back')}
+          </button>
+        )
+      }
+    >
+      <div className={styles.preferences}>
+        <div className={styles.index} data-hide={!!target}>
+          <input
+            type="search"
+            placeholder={c('Search preferences', 'ابحث في الإعدادات')}
+            aria-label={c('Search preferences', 'ابحث في الإعدادات')}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {visible.map(({ key, label, Icon }) =>
+            key === 'about' ? (
+              <Link key={key} className="button plain" style={{ justifyContent: 'flex-start' }} to="/about">
+                <Icon />
+                {label}
+              </Link>
+            ) : (
+              <button
+                className="plain"
+                key={key}
+                data-pref={key}
+                aria-pressed={key === active.key}
+                onClick={() => {
+                  select({ find: key }, { replace: !!target });
+                  say('');
+                  search('');
+                  window.scrollTo(0, 0);
+                }}
+              >
+                <Icon />
+                {label}
+              </button>
+            ),
+          )}
+          {!visible.length && <small>{c('No matching settings', 'لا توجد إعدادات مطابقة')}</small>}
+        </div>
+        <section className={styles.body} aria-label={active.label} data-hide={!target}>
+          <h2>{active.label}</h2>
+          {active.key === 'home' && <General />}
+          {active.key === 'appearance' && <Appearance />}
+          {active.key === 'language' && (
+            <div className="segment">
+              {LANGUAGES.map((language) => (
+                <button
+                  key={language}
+                  lang={language}
+                  aria-pressed={language === s.language}
+                  onClick={() => updateSettings({ language })}
+                >
+                  {d.languages[language]}
+                </button>
+              ))}
+            </div>
+          )}
+          {active.key === 'location' && <Places />}
+          {active.key === 'prayer' && <Calculations />}
+          {active.key === 'notifications' && <Reliability />}
+          {active.key === 'quran' && (
+            <>
+              <ReciterChoice />
+              <label className="item">
+                {t('quran.volume')}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value={s.playbackVolume}
+                  onChange={(e) => updateSettings({ playbackVolume: +e.target.value })}
+                />
+              </label>
+              <label className="item">
+                {t('quran.textSize')}
+                <input
+                  type="range"
+                  min=".8"
+                  max="1.8"
+                  step=".1"
+                  value={s.quranFontScale}
+                  onChange={(e) => updateSettings({ quranFontScale: +e.target.value })}
+                />
+              </label>
+              {wakeLockSupported() && (
+                <Toggle
+                  label={d.keepAwake}
+                  hint={d.keepAwakeHint}
+                  checked={s.keepAwake}
+                  onChange={(keepAwake) => updateSettings({ keepAwake })}
+                />
+              )}
+              <button
+                onClick={() => {
+                  if (confirm(d.resetReadingConfirm)) {
+                    resetReadingProgress();
+                    say(d.resetReadingDone);
+                  }
+                }}
+              >
+                {d.resetReading}
+              </button>
+            </>
+          )}
+          {active.key === 'widgets' &&
+            (widgetsSupported ? (
+              <div className="stack">
+                {(['next', 'times'] as const).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => void pinWidget(k).then((ok) => say(ok ? '' : t('widgets.pinUnsupported')))}
+                  >
+                    {t(k === 'next' ? 'widgets.addNext' : 'widgets.addTimes')}
+                  </button>
+                ))}
+                <small>{t('widgets.pinUnsupported')}</small>
+              </div>
+            ) : (
+              <DesktopSettings panel="widgets" />
+            ))}
+          {active.key === 'privacy' && <BackupSettings />}
+          {active.key === 'updates' && <Updates />}
+          {message && <p role="status">{message}</p>}
+        </section>
+      </div>
+    </Page>
   );
 }

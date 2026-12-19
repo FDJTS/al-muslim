@@ -1,107 +1,127 @@
-import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
-import LinearProgress from '@mui/material/LinearProgress';
-import Typography from '@mui/material/Typography';
-import { useCallback, useId, useState } from 'react';
-import { useParams } from 'react-router';
-import { DhikrCard } from '@/components/adhkar';
-import { AppHeader } from '@/components/AppHeader';
-import { PageContent } from '@/components/Page';
-import { ADHKAR, isAdhkarCategoryId, type AdhkarCategoryId, type Dhikr } from '@/data/adhkar';
+import { useState, useEffect } from 'react';
+import { useParams, useSearchParams } from 'react-router';
+import { Star } from 'lucide-react';
+import { ADHKAR, isAdhkarCategoryId, type Dhikr } from '@/data/adhkar';
 import { useAdhkarDay } from '@/hooks/useAdhkarDay';
-import { useKeepAwake, usePageTitle } from '@/hooks/useDeviceFeatures';
+import { useKeepAwake } from '@/hooks/useDeviceFeatures';
 import { useI18n } from '@/i18n';
+import { useSettings, updateSettings } from '@/stores/settings';
+import { useJournal, updateJournal } from '@/stores/journal';
+import { useAdhkarProgress, setDhikrCount, resetDhikrCounts } from '@/stores/adhkar';
+import { Page, useCopy } from '@/components/Page';
 import { haptic } from '@/services/haptics';
-import { adhkarStore, resetDhikrCounts, setDhikrCount, useAdhkarProgress } from '@/stores/adhkar';
-import { settingsStore } from '@/stores/settings';
+import { useAsync } from '@/hooks/useAsync';
+import { loadSurah } from '@/services/quranRepository';
 import NotFoundPage from './NotFoundPage';
-
-export default function AdhkarCategoryPage() {
-  const { categoryId } = useParams();
-  return isAdhkarCategoryId(categoryId) ? <Category key={categoryId} id={categoryId} /> : <NotFoundPage />;
-}
-
-function Category({ id }: { id: AdhkarCategoryId }) {
-  const { t } = useI18n();
-  const today = useAdhkarDay();
-  const progress = useAdhkarProgress(today);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const confirmTitleId = useId();
-  const items = ADHKAR[id].items;
-  const title = t(`adhkar.categories.${id}`);
-  useKeepAwake();
-  usePageTitle(title, t('app.name'));
-
-  const done = items.filter((item) => (progress.counts[item.id] ?? 0) >= item.count).length;
-  const anyProgress = items.some((item) => (progress.counts[item.id] ?? 0) > 0);
-
-  // Stable callbacks that read the latest state, so cards do not all re-render on each tap.
-  const onCount = useCallback(
-    (dhikr: Dhikr) => {
-      const state = adhkarStore.get();
-      const current = state.day === today ? (state.counts[dhikr.id] ?? 0) : 0;
-      if (current >= dhikr.count) return;
-      const next = current + 1;
-      setDhikrCount(today, dhikr.id, next);
-      if (settingsStore.get().haptics) haptic(next >= dhikr.count ? 'complete' : 'tap');
-    },
-    [today],
-  );
-  const onReset = useCallback((dhikr: Dhikr) => setDhikrCount(today, dhikr.id, 0), [today]);
-
+function Entry({ item, translation }: { item: Dhikr; translation: boolean }) {
+  const { t, language } = useI18n(),
+    c = useCopy(),
+    day = useAdhkarDay(),
+    { counts } = useAdhkarProgress(day),
+    { haptics, quranFontScale } = useSettings(),
+    { favorites } = useJournal();
+  const { quran, id } = item,
+    n = counts[id] ?? 0,
+    done = n >= item.count,
+    liked = favorites.includes(id);
+  const verse = useAsync(quran ? String(quran.surah) : null, () => loadSurah(quran!.surah));
+  const text =
+    quran && verse.status === 'ready' ? verse.value.slice(quran.from - 1, quran.to).join(' ') : item.text;
   return (
-    <>
-      <AppHeader
-        title={title}
-        subtitle={done === items.length ? t('adhkar.allDone') : t('adhkar.completedOf', { done, total: items.length })}
-        backTo="/adhkar"
-        actions={
-          <IconButton
-            onClick={() => setConfirmOpen(true)}
-            disabled={!anyProgress}
-            aria-label={t('adhkar.resetAll')}
-            color="inherit"
-          >
-            <RestartAltOutlined />
-          </IconButton>
-        }
-      >
-        <LinearProgress variant="determinate" value={(done / items.length) * 100} aria-hidden sx={{ height: 2, borderRadius: 0 }} />
-      </AppHeader>
-
-      <PageContent gap={2}>
-        {items.map((dhikr) => (
-          <DhikrCard key={dhikr.id} dhikr={dhikr} count={progress.counts[dhikr.id] ?? 0} onCount={onCount} onReset={onReset} />
+    <article className="panel" id={id}>
+      <div className="between">
+        <span>
+          {item.source[language]} · {t('adhkar.repeat', { count: item.count })}
+        </span>
+        <button
+          className="icon"
+          aria-label={c('Favorite', 'المفضلة')}
+          aria-pressed={liked}
+          onClick={() =>
+            updateJournal({ favorites: liked ? favorites.filter((k) => k !== id) : [...favorites, id] })
+          }
+        >
+          <Star fill={liked ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+      <p className="scripture" style={{ fontSize: 1.55 * quranFontScale + 'rem' }} lang="ar" dir="rtl">
+        {text || t(verse.status === 'error' ? 'quran.loadErrorTitle' : 'common.loading')}
+      </p>
+      {translation && item.translation && (
+        <p lang="en" dir="ltr">
+          {item.translation}
+        </p>
+      )}
+      <div className="row">
+        <button
+          className="primary"
+          disabled={done || !text}
+          style={{ flex: 1 }}
+          onClick={() => {
+            setDhikrCount(day, id, n + 1);
+            if (haptics) haptic(n + 1 === item.count ? 'complete' : 'tap');
+          }}
+        >
+          {done ? t('adhkar.done') : t('adhkar.count') + ' · ' + n + ' / ' + item.count}
+        </button>
+        <button onClick={() => setDhikrCount(day, id, 0)} disabled={!n}>
+          {t('common.reset')}
+        </button>
+      </div>
+    </article>
+  );
+}
+export default function AdhkarCategoryPage() {
+  const { categoryId: id } = useParams(),
+    {
+      dictionary: { adhkar },
+      t,
+      language,
+    } = useI18n(),
+    day = useAdhkarDay();
+  const [translation, show] = useState(language === 'en');
+  const item = useSearchParams()[0].get('item'),
+    { quranFontScale } = useSettings();
+  useKeepAwake();
+  useEffect(() => {
+    if (item) document.getElementById(item)?.scrollIntoView();
+  }, [item]);
+  if (!isAdhkarCategoryId(id)) return <NotFoundPage />;
+  const items = ADHKAR[id].items;
+  return (
+    <Page title={adhkar.categories[id]}>
+      <div className="row">
+        <button aria-pressed={translation} onClick={() => show(!translation)}>
+          {adhkar.showTranslation}
+        </button>
+        <label>
+          {t('quran.textSize')}
+          <input
+            type="range"
+            min=".8"
+            max="1.8"
+            step=".1"
+            value={quranFontScale}
+            onChange={(e) => updateSettings({ quranFontScale: +e.target.value })}
+          />
+        </label>
+        <button
+          onClick={() => {
+            if (confirm(adhkar.resetAllConfirm))
+              resetDhikrCounts(
+                day,
+                items.map((x) => x.id),
+              );
+          }}
+        >
+          {adhkar.resetAll}
+        </button>
+      </div>
+      <div className="reading stack">
+        {items.map((a) => (
+          <Entry key={a.id} item={a} translation={translation} />
         ))}
-        <Typography variant="body2" color="textSecondary">
-          {t('adhkar.dailyReset')}
-        </Typography>
-      </PageContent>
-
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} fullWidth maxWidth="xs" aria-labelledby={confirmTitleId}>
-        <Box sx={{ p: 3 }}>
-          <Typography id={confirmTitleId} variant="h2" component="h2">
-            {t('adhkar.resetAllConfirm')}
-          </Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 3 }}>
-            <Button color="inherit" onClick={() => setConfirmOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() => {
-                resetDhikrCounts(today, items.map((item) => item.id));
-                setConfirmOpen(false);
-              }}
-            >
-              {t('adhkar.resetAll')}
-            </Button>
-          </Box>
-        </Box>
-      </Dialog>
-    </>
+      </div>
+    </Page>
   );
 }

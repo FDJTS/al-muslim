@@ -26,7 +26,10 @@ export function useCalculation(): Calculation & { automatic: boolean } {
   const { autoCalculation, method, madhab } = useSettings();
   const countryCode = useSavedLocation()?.countryCode;
   return useMemo(
-    () => ({ ...resolveCalculation({ autoCalculation, method, madhab }, countryCode), automatic: autoCalculation }),
+    () => ({
+      ...resolveCalculation({ autoCalculation, method, madhab }, countryCode),
+      automatic: autoCalculation,
+    }),
     [autoCalculation, method, madhab, countryCode],
   );
 }
@@ -35,13 +38,14 @@ export function useCalculation(): Calculation & { automatic: boolean } {
 export function useDayTimes(date: CivilDate): DayTimes | null {
   const location = useSavedLocation();
   const { method, madhab } = useCalculation();
+  const { offsets } = useSettings();
   const latitude = location?.latitude;
   const longitude = location?.longitude;
 
   return useMemo(() => {
     if (latitude === undefined || longitude === undefined) return null;
-    return calculateDayTimes({ date, coordinates: { latitude, longitude }, method, madhab });
-  }, [date, latitude, longitude, method, madhab]);
+    return calculateDayTimes({ date, coordinates: { latitude, longitude }, method, madhab, offsets });
+  }, [date, latitude, longitude, method, madhab, offsets]);
 }
 
 export type PrayerState =

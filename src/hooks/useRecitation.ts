@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import type { AyahRepeat } from '@/domain/playback';
-import type { ReciterId } from '@/data/reciters';
-import { RecitationPlayer, type RecitationState } from '@/services/recitationPlayer';
-import { loadRecitation } from '@/services/recitationRepository';
+import { createContext, useContext } from 'react';
+import type { RecitationState } from '@/services/recitationPlayer';
 
 export interface Recitation {
   state: RecitationState;
@@ -20,45 +17,14 @@ export interface Recitation {
   progress(): { position: number; duration: number | null };
 }
 
-/**
- * Listening to one surah. Playback belongs to the reader screen: it stops
- * when the screen is left, and carries on from the current ayah in the new
- * voice if the reciter changes. Repeat and volume follow the saved settings.
- */
-export function useRecitation(
-  surahId: number,
-  reciterId: ReciterId,
-  playback: { repeat: AyahRepeat; volume: number },
-): Recitation {
-  const [player] = useState(() => new RecitationPlayer());
-  const state = useSyncExternalStore(player.subscribe, player.getState, player.getState);
-
-  useEffect(() => () => player.stop(), [player]);
-
-  // Does nothing unless something is playing.
-  useEffect(() => {
-    player.changeSource(() => loadRecitation(reciterId, surahId));
-  }, [player, reciterId, surahId]);
-
-  useEffect(() => {
-    player.setRepeat(playback.repeat);
-  }, [player, playback.repeat]);
-
-  useEffect(() => {
-    player.setVolume(playback.volume);
-  }, [player, playback.volume]);
-
-  const playFrom = useCallback(
-    (ayah: number) => player.play(() => loadRecitation(reciterId, surahId), ayah),
-    [player, reciterId, surahId],
-  );
-  const pause = useCallback(() => player.pause(), [player]);
-  const resume = useCallback(() => player.resume(), [player]);
-  const stop = useCallback(() => player.stop(), [player]);
-  const next = useCallback(() => player.next(), [player]);
-  const previous = useCallback(() => player.previous(), [player]);
-  const seekTo = useCallback((seconds: number) => player.seekTo(seconds), [player]);
-  const progress = useCallback(() => player.getProgress(), [player]);
-
-  return { state, ayah: state.ayah, playFrom, pause, resume, stop, next, previous, seekTo, progress };
+export interface Listening {
+  surah: number;
+  ayah: number | null;
+  start(surah: number, ayah: number, loopEnd?: number): void;
+}
+export const PlayerContext = createContext<Listening | null>(null);
+export function useRecitation() {
+  const session = useContext(PlayerContext);
+  if (!session) throw new Error('Missing player');
+  return session;
 }

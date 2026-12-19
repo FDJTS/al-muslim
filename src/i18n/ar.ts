@@ -198,8 +198,6 @@ export const ar: Dictionary = {
     audioLoading: 'جارٍ تحميل الصوت…',
     audioOffline: 'الاستماع يحتاج إلى اتصال بالإنترنت. القراءة تعمل دون اتصال.',
     audioFailed: 'تعذّر تشغيل هذه التلاوة. أعد المحاولة أو اختر قارئاً آخر.',
-    audioNote:
-      'تُبثّ التلاوات من mp3quran.net عند الضغط على التشغيل فقط، وتستمر عند الخروج من التطبيق. لا يستخدم التطبيق الإنترنت في أي شيء آخر.',
     repeatAyah: 'تكرار الآية',
     repeatOnce: 'تُتلى كل آية مرة واحدة',
     repeatTimes: 'تكرار كل آية {count} مرات',
@@ -329,7 +327,7 @@ export const ar: Dictionary = {
     title: 'الإعدادات',
     appearance: 'المظهر',
     theme: 'السمة',
-    themes: { system: 'النظام', light: 'فاتح', dark: 'داكن', amoled: 'AMOLED' },
+    themes: { parchment: 'ورقي', system: 'النظام', light: 'فاتح', dark: 'داكن', amoled: 'AMOLED' },
     themeAmoledHint: 'أسود خالص لشاشات OLED.',
     language: 'اللغة',
     languages: { en: 'English', ar: 'العربية' },
@@ -354,8 +352,10 @@ export const ar: Dictionary = {
       'في المتصفح تصل الإشعارات فقط ما دام التطبيق مفتوحاً. تطبيق أندرويد يوصلها حتى وهو مغلق.',
     notificationsNativeHint:
       'تُجدول على هذا الجهاز ولا تحتاج إلى إنترنت. إن تأخّرت أو لم تصل فاسمح للتطبيق بالعمل في الخلفية من إعدادات البطارية.',
-    notificationsDeniedNative: 'الإشعارات موقوفة لتطبيق المسلم في إعدادات النظام. اسمح بها من هناك لتصلك مواقيت الصلاة.',
-    notificationsUnavailable: 'تعذّر الوصول إلى خدمة الإشعارات في هذا الجهاز. افتح «حالة الإشعارات» لمعرفة التفاصيل.',
+    notificationsDeniedNative:
+      'الإشعارات موقوفة لتطبيق المسلم في إعدادات النظام. اسمح بها من هناك لتصلك مواقيت الصلاة.',
+    notificationsUnavailable:
+      'تعذّر الوصول إلى خدمة الإشعارات في هذا الجهاز. افتح «حالة الإشعارات» لمعرفة التفاصيل.',
     notificationsDenied:
       'الإشعارات محظورة لهذا التطبيق. اسمح بها من إعدادات الجهاز أو المتصفح ثم فعّل هذا الخيار من جديد.',
     notificationsUnsupported: 'هذا المتصفح لا يدعم الإشعارات.',
@@ -364,12 +364,10 @@ export const ar: Dictionary = {
     notificationSound: 'الصوت عند دخول الوقت',
     soundAdhan: 'الأذان',
     soundDefault: 'نغمة الإشعار',
-    adhanBy: 'الأذان بصوت الشيخ مشاري راشد العفاسي.',
     adhanWebHint: 'في المتصفح يُرفع الأذان فقط ما دام التطبيق مفتوحاً.',
     previewAdhan: 'الاستماع إلى الأذان',
     testNotification: 'إرسال إشعار تجريبي',
     testNotificationHint: 'يصل خلال ثوانٍ بالصوت المختار أعلاه.',
-    testNotificationSent: 'الإشعار التجريبي في طريقه إليك.',
     testNotificationFailed: 'تعذّر إرسال الإشعار التجريبي.',
     notificationStatus: 'حالة الإشعارات',
     statusOff: 'الإشعارات غير مفعّلة.',
@@ -398,7 +396,8 @@ export const ar: Dictionary = {
     categoryMuted: 'إشعارات الصلاة مكتومة',
     categoryMutedHint: 'فئتها موقوفة في إعدادات النظام. اضغط لفتحها.',
     allowBackground: 'السماح بالعمل في الخلفية',
-    allowBackgroundHint: 'بعض الهواتف توقف تنبيهات التطبيق المغلق لتوفير البطارية. اسمح بذلك لتصل إشعارات الصلاة دائماً.',
+    allowBackgroundHint:
+      'بعض الهواتف توقف تنبيهات التطبيق المغلق لتوفير البطارية. اسمح بذلك لتصل إشعارات الصلاة دائماً.',
     quran: 'القرآن',
     readingProgress: 'تقدّم القراءة',
     readingProgressValue: 'قرأتَ {read} من {total} آية.',
@@ -433,14 +432,12 @@ export const ar: Dictionary = {
     repository: 'الشيفرة المصدرية',
     repositoryValue: 'github.com/fut0r/Al-Muslim',
     privacy: 'الخصوصية',
-    privacyValue: 'موقعك وعلاماتك وتقدّمك تبقى على هذا الجهاز. يُستخدم الإنترنت فقط لبثّ التلاوات عند الضغط على التشغيل.',
     quranText: 'نص القرآن الكريم',
     quranTextValue: 'مشروع تنزيل، الرسم العثماني 1.1 (tanzil.net). يُعرض كما نُشر دون أي تغيير.',
     tafsir: 'التفسير',
     tafsirValue:
       'المختصر في تفسير القرآن الكريم بالعربية والإنجليزية، من مركز تفسير للدراسات القرآنية (tafsir.net). يُعرض كما نُشر.',
     credits: 'التلاوات والخطوط',
-    creditsValue: 'التلاوات وتوقيتات الآيات من mp3quran.net. الخطوط: Amiri Quran وAlexandria وTajawal وAnton (رخصة SIL OFL).',
   },
   onboarding: {
     stepOf: 'الخطوة {step} من {total}',
@@ -482,7 +479,7 @@ export const ar: Dictionary = {
     title: '{prayer} · {time}',
     body: 'حان الآن موعد صلاة {prayer}.',
     testTitle: 'إشعار تجريبي',
-    testBody: 'إشعارات مواقيت الصلاة تعمل.',
+    testBody: 'إشعار تجريبي من المسلم.',
     channelName: 'مواقيت الصلاة',
     channelDescription: 'إشعار عند دخول وقت كل صلاة',
     adhanChannelName: 'مواقيت الصلاة مع الأذان',

@@ -2,6 +2,7 @@ export type NotificationPermissionState = 'granted' | 'denied' | 'prompt' | 'uns
 
 export interface ScheduledNotification {
   id: number;
+  advance?: boolean;
   at: Date;
   title: string;
   body: string;
@@ -11,7 +12,7 @@ export interface ScheduledNotification {
 
 export interface NotificationOptions {
   /** Whether the adhan or the device's ordinary notification sound is played. */
-  sound: 'adhan' | 'default';
+  sound: 'adhan' | 'default' | 'silent';
   /** Names shown in the system notification settings. */
   channel: { name: string; description: string };
   adhanChannel: { name: string; description: string };
@@ -23,11 +24,13 @@ export interface NotificationOptions {
  * can be explained instead of guessed at.
  */
 export interface NotificationStatus {
-  platform: 'android' | 'web';
+  platform: 'android' | 'ios' | 'web' | 'desktop';
   permission: NotificationPermissionState;
   /** How many notifications are waiting, and when the next one is due. */
   pending: number;
   next: Date | null;
+  /** Last time a schedule was submitted to the OS, if recorded. */
+  lastScheduled?: Date;
   /** When a notification was last shown by the app, if it is known. */
   lastShown: Date | null;
   /** Android: alarms may go off at their exact minute. */
@@ -58,7 +61,10 @@ export interface NotificationBackend {
   /** Replaces everything previously scheduled with `items` (empty clears all). */
   replaceSchedule(items: ScheduledNotification[], options: NotificationOptions): Promise<void>;
   /** Delivers one notification in a few seconds, with the chosen sound, to confirm that delivery works. */
-  sendTest(item: Pick<ScheduledNotification, 'title' | 'body' | 'label'>, options: NotificationOptions): Promise<void>;
+  sendTest(
+    item: Pick<ScheduledNotification, 'title' | 'body' | 'label'>,
+    options: NotificationOptions,
+  ): Promise<void>;
   status(): Promise<NotificationStatus>;
   /** Android 12: opens the system switch that lets alarms go off at the exact minute. */
   openExactAlarmSettings?(): Promise<void>;

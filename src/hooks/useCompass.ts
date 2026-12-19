@@ -57,23 +57,12 @@ export function useCompass(coordinates: Coordinates | null): CompassState {
   );
   const declination = declinationState.status === 'ready' ? declinationState.value : null;
 
-  // Only Safari really needs the tap; elsewhere the same request is granted silently.
-  useEffect(() => {
-    if (!compassNeedsPermission()) return;
-    let cancelled = false;
-    void requestCompassPermission().then((granted) => {
-      if (granted && !cancelled) setStatus((current) => (current === 'needs-permission' ? 'starting' : current));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  // Permission requests must only happen through enable() on a user gesture.
   // The sensor stays subscribed even after it has been reported unavailable:
   // some are slow to wake, and a reading that arrives late still starts the compass.
   const listening = status === 'starting' || status === 'active' || status === 'unavailable';
   useEffect(() => {
-    if (!listening) return;
+    if (window.alMuslimDesktop || !coordinates || !listening) return;
     let frame = 0;
     const stop = startCompass({
       onReading({ heading, accuracy, tilt }) {
@@ -105,7 +94,7 @@ export function useCompass(coordinates: Coordinates | null): CompassState {
       if (frame) window.cancelAnimationFrame(frame);
       smoothed.current = null;
     };
-  }, [listening]);
+  }, [listening, coordinates]);
 
   const enable = useCallback(() => {
     void requestCompassPermission().then((granted) => setStatus(granted ? 'starting' : 'denied'));

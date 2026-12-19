@@ -1,50 +1,33 @@
-# Security policy
+# Security and privacy
 
-## Supported versions
+Report suspected vulnerabilities through [GitHub private vulnerability reporting](https://github.com/fut0r/al-muslim/security/advisories/new). Include affected version, operating system, reproduction steps on a disposable profile, impact and a minimal sanitised example. Keep personal backups, credentials, coordinates, recitation history and signing material private. For non-sensitive text corrections use Sources & privacy in the app and cite the original source.
 
-Security fixes are made on the latest release of Al-Muslim.
+The public release line and this local 3.0.0-rc.1 candidate have different test coverage. Verify the exact artefact before reporting an issue. A release requires the [owner's publication review](docs/release-checklist.md).
 
-## Reporting a vulnerability
+## Device data
 
-Please do not open a public issue for a security problem.
+- The app keeps preferences, location, Quran state, adhkar progress and the journal under the current profile. They are readable to that profile. Local logs retain at most 50 timestamps and recognised categories. They are exported manually. No automatic upload exists.
+- Website assets, prayer calculations and city lookup are local after the first successful cache. A selected sound uses Cache Storage where supported. Native schedulers, OS notifications, desktop window preferences and widgets have separate state. People who can see the device or notification centre may see this information.
+- GPS is optional. OS location services may use a network. Live compass readings require compatible hardware. Android requests user-granted exact alarm access where supported and uses system channel settings. Battery restrictions or suspension may delay delivery.
+- Export only what is required. A plain export exposes its contents. Its SHA-256 checksum detects corruption, and anyone who can edit the file can recompute it. Optional password encryption uses Web Crypto, PBKDF2-HMAC-SHA-256 with 600,000 iterations and fresh 16-byte salt, and AES-256-GCM with a fresh 12-byte IV. There is no password reset service. Choose a long unique passphrase.
+- Imports are limited to 8 MB at the browser file picker, check schema, digest and allowed sections, validate records and require confirmation. A local journal records previous values during restore. Authentication cannot establish that a shared backup came from the claimed person. Import trusted files only.
+- A full reset clears the app's own profile sections, local snapshot, log and selected sound. Remove separately exported files, widget instances and OS notification history yourself when disposing of a device. Browser eviction, clearing data or uninstalling can remove the snapshot.
 
-Report it privately through GitHub: on the repository page open **Security → Report a
-vulnerability** (<https://github.com/fut0r/Al-Muslim/security/advisories/new>). Include what you
-found, how to reproduce it and the version or commit affected.
+## Connections
 
-You can expect an acknowledgement within a few days. Once a fix is released the report will be
-credited to you unless you prefer otherwise.
+| Trigger | Destination and information |
+| --- | --- |
+| Installation, web reload, web update | Same web origin for assets and service worker. Hosting services can see normal request metadata. |
+| Starting or continuing playback | HTTPS audio from `cdn.mp3quran.net`. The requested track and network address are visible to that service. |
+| Opt-in direct desktop update check and confirmed download | GitHub Releases API, GitHub and restricted HTTPS release asset hosts. Checks require a provisioned public key. Store or package-manager builds follow their distribution channel. |
+| Opening a source link or reporting an issue | The selected external destination in the system browser. The user decides what to submit. |
 
-## Security model
+No analytics, advertising or account backend is used. A network test of one session cannot establish the behaviour of every OS, provider or future deployment. The [QA matrix](docs/qa-matrix.md) describes coverage.
 
-Al-Muslim is a client-only application. Knowing what it does and does not do helps when assessing
-a report:
+## Trust boundaries
 
-- There is no backend, no account system and no secrets in the code.
-- All user data (settings, location, bookmarks, adhkar progress) is stored in the browser's local
-  storage on the device and is validated every time it is read.
-- The app loads only its own bundled files. `index.html` sets a content security policy that limits
-  scripts, styles, fonts, images and connections to the app's own origin. The single other host it
-  allows is `cdn.mp3quran.net`, for recitation audio that plays only when the user presses play.
-- The landing page in `site/` is static HTML and CSS with no scripts at all.
-- The Quran text is verified against a checksum when the data files are generated and checked for
-  completeness when loaded.
-- The Android app requests location and notification permissions only when the user enables the
-  corresponding feature, and disables cloud backup of app data. It declares `USE_EXACT_ALARM` so
-  that prayer notifications fire at their minute; nothing else is scheduled with it. The foreground
-  service and wake lock permissions are used only while a recitation is playing, and the battery
-  optimisation prompt only appears when the user asks for it in the settings.
+The desktop app uses a restricted local protocol, sandboxed renderers, isolated preload bridges, validated IPC and restricted external navigation. [The desktop guide](docs/desktop.md) specifies update signature verification, release file naming and key rotation. SHA-256 alone does not authenticate an installer. OS signing and notarisation are separate release steps.
 
-If a backend or sync feature is ever added it must be strictly optional, use HTTPS, validate all
-input on the server, keep secrets out of the client and store tokens securely.
+Use a clean build path without braces, keep secrets outside the tree, and inspect the packaged file inventory. The [glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) affects legacy packaging dependencies. Recheck the complete audit on a reviewed upgrade. Keep external actions pinned to verified commit SHAs, use least privilege and require protected approvals for signing jobs. See [GitHub's secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) and [artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
 
-## Hosting the web app
-
-When you deploy `dist/` yourself, serve it over HTTPS (required for the service worker, location and
-notifications) and consider adding these response headers:
-
-```
-X-Content-Type-Options: nosniff
-Referrer-Policy: no-referrer
-Permissions-Policy: geolocation=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self)
-```
+Serve the web app over HTTPS with the supplied CSP. Set `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'` in an HTTP CSP header, and restrict geolocation and motion sensors to the app origin. Keep the app and worker paths stable during upgrades. Test headers on the deployed host before making privacy claims.

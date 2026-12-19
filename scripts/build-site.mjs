@@ -1,204 +1,199 @@
-// Builds the landing page into dist-site/.
-//
-// The page is fully static (no JavaScript) and is generated from:
-//   - site/template.html and site/content.<lang>.json  (structure and wording)
-//   - site/styles.css                                   (layout)
-//   - src/theme/tokens.ts and src/theme/fonts.css       (the app's own colours and fonts)
-//   - @mui/icons-material and public/logo-mark.svg      (the app's own icons and logo)
-//   - site/apple-iphone14pro-deeppurple-portrait.png    (the phone the preview is shown in)
-// so it always looks like the app it presents.
-//
-// If the web app has been built (dist/), it is copied to dist-site/app/, giving
-// one folder that can be published as is: the landing page at the root and the
-// app under /app/.
-//
-//   npm run site
-
+// npm run site — static bilingual pages and the web app under /app/.
+// All captures and assets come from this checkout. No network calls at build time.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLOR_TOKENS, FONTS, RADIUS } from '../src/theme/tokens.ts';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ArrowLeft, ArrowRight, Download, ExternalLink, Globe, Languages, Menu, Pause, Play } from 'lucide-react';
+import { downloads as platformDownloads } from './site-downloads.mjs';
+import sharp from 'sharp';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist-site');
-const REPOSITORY = 'https://github.com/fut0r/al-muslim';
-/** The phone the app preview is shown in: a photo of the device with a transparent screen. */
-const PHONE_FRAME = 'apple-iphone14pro-deeppurple-portrait.png';
-const LANGUAGES = [
-  { lang: 'en', dir: 'ltr', path: '' },
-  { lang: 'ar', dir: 'rtl', path: 'ar/' },
-];
+const repo = 'https://github.com/fut0r/al-muslim';
+const origin = 'https://almuslim.arabdev.site/';
+const read = path => readFileSync(join(root, path), 'utf8');
+const {version} = JSON.parse(read('package.json'));
+if (read('CNAME').trim() !== new URL(origin).hostname) throw new Error('Review canonical domain');
+const hasApp = existsSync(join(root, 'dist/index.html'));
+const copy = (src, dest) => copyFileSync(join(root, src), join(out, dest));
+const write = (path, content) => {
+  mkdirSync(dirname(join(out, path)), { recursive:true });
+  writeFileSync(join(out, path), content, 'utf8');
+};
+const escape = str => str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const keys = (obj, prefix = '') => Object.entries(obj).flatMap(([key,value]) =>
+  typeof value === 'string' ? prefix + key : keys(value, prefix + key + '.'));
+const en = JSON.parse(read('site/content.en.json'));
+const ar = JSON.parse(read('site/content.ar.json'));
+if (keys(en).sort().join() !== keys(ar).sort().join()) throw new Error('Translations do not match');
 
-const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
-
-function fail(message) {
-  console.error(`✗ ${message}`);
-  process.exit(1);
-}
-
-// --- Colours: the same tokens the app's MUI theme is built from -------------
-
-function rgba(hex, alpha) {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
-}
-
-function colorVariables(tokens) {
-  return [
-    `--bg: ${tokens.background};`,
-    `--surface: ${tokens.surface};`,
-    `--text: ${tokens.text};`,
-    `--text-secondary: ${tokens.textSecondary};`,
-    `--divider: ${tokens.divider};`,
-    `--primary: ${tokens.primary};`,
-    `--on-primary: ${tokens.onPrimary};`,
-    `--primary-soft: ${tokens.primarySoft};`,
-    `--hover: ${rgba(tokens.text, 0.05)};`,
-    `--track: ${rgba(tokens.text, 0.1)};`,
-  ].join('\n  ');
-}
-
-const tokensCss = `:root {
-  color-scheme: light;
-  ${colorVariables(COLOR_TOKENS.light)}
-  --font-display: ${FONTS.display};
-  --font-heading: ${FONTS.heading};
-  --font-body: ${FONTS.body};
-  --radius: ${RADIUS.medium}px;
-  --radius-large: ${RADIUS.large}px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    ${colorVariables(COLOR_TOKENS.dark).replaceAll('\n  ', '\n    ')}
+rmSync(out, { recursive:true, force:true });
+mkdirSync(join(out, 'assets/screenshots'), { recursive:true });
+copy('public/favicon.svg','favicon.svg');
+copy('public/icons/apple-touch-icon.png','assets/apple-touch-icon.png');
+copy('brand/social.png','assets/social.png');
+copy('CNAME','CNAME');
+copy('ASSET_CREDITS.md','assets/credits.txt');
+write('.nojekyll','');
+for (const name of ['quran','adhkar','qiblah','ramadan']) copy(`public/art/${name}.svg`, `assets/${name}.svg`);
+const licenses = [];
+for (const [subset, family] of [['latin', 'ibm-plex-sans'], ['arabic', 'ibm-plex-sans-arabic']]) {
+  const path = 'node_modules/@fontsource/'+family;
+  licenses.push(read(path+'/LICENSE'));
+  for (const weight of [400,500,600]) {
+    copy(path+'/files/'+family+'-'+subset+'-'+weight+'-normal.woff2', 'assets/'+subset+'-'+weight+'.woff2');
   }
 }
-`;
+write('assets/font-license.txt', licenses.join('\n\n'));
+copy('node_modules/lucide-react/LICENSE','assets/icon-licenses.txt');
+copy('docs/platform-support.md', 'assets/platforms.txt');
+copy('DATA_SOURCES.md', 'assets/sources.txt');
+copy('LICENSE','assets/code-license.txt');
+copy('site/styles.css','assets/site.css');
+copy('site/site.js','assets/site.js');
+copy('site/horizon.svg','assets/horizon.svg');
+copy('site/devices/apple-iphone14pro-deeppurple-portrait.png','assets/phone.png');
+copy('site/devices/macbook-dashboard-en-light.webp','assets/laptop.webp');
+copy('release-notes/v'+version+'.md','assets/whats-new.txt');
 
-// --- Fonts: the app's @font-face rules, pointed at copies next to the page ---
+const icon = Object.fromEntries(Object.entries({ArrowLeft,ArrowRight,Download, ExternalLink, Globe, Languages, Menu, Pause, Play}).map(([key,component]) =>
+  [key,renderToStaticMarkup(createElement(component, {size:19,strokeWidth:1.8,'aria-hidden':true}))]));
 
-rmSync(out, { recursive: true, force: true });
-mkdirSync(join(out, 'assets', 'fonts'), { recursive: true });
-
-const fontFaces = (read('src', 'theme', 'fonts.css').match(/@font-face\s*\{[^}]*\}/g) ?? [])
-  .filter((block) => !block.includes('Amiri Quran')) // The landing page shows no Quran text.
-  .map((block) =>
-    block.replace(/url\('\.\.\/\.\.\/(node_modules\/[^']+\/files\/([^'/]+\.woff2))'\)/, (_, source, file) => {
-      copyFileSync(join(root, source), join(out, 'assets', 'fonts', file));
-      return `url('fonts/${file}')`;
-    }),
-  );
-if (fontFaces.length === 0) fail('no @font-face rules found in src/theme/fonts.css');
-
-writeFileSync(
-  join(out, 'assets', 'site.css'),
-  `${tokensCss}\n${fontFaces.join('\n\n')}\n\n${read('site', 'styles.css')}`,
-  'utf8',
-);
-
-// --- Icons and logo: the same drawings the app uses --------------------------
-
-function icon(name) {
-  const file = join(root, 'node_modules', '@mui', 'icons-material', `${name}.js`);
-  if (!existsSync(file)) fail(`unknown icon ${name}`);
-  const paths = [...readFileSync(file, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map((match) => match[1]);
-  if (paths.length === 0) fail(`icon ${name} has no path data`);
-  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths
-    .map((d) => `<path d="${d}"/>`)
-    .join('')}</svg>`;
+// Screenshots absent on a platform do not create download links, fake images,
+// or empty controls. The platform labels refer to the capture environment.
+const screenshots = {
+  ...Object.fromEntries(['home','mobile','quran','player','dark','qiblah','settings','trust','khatma','ramadan','adhkar','calendar','prayers','day','parchment','amoled'].map(name=>[name,`web/${name}`])),
+  winHome:'desktop/windows-home', winWidget:'desktop/windows-widget', winQuran:'desktop/windows-quran', winDark:'desktop/windows-dark',
+  winAmoled:'desktop/windows-amoled',winPaper:'desktop/windows-parchment',winPlayer:'desktop/windows-player',winRead:'desktop/windows-reading-widget',winAudio:'desktop/windows-audio-widget',
+};
+const encoded = new Map();
+async function imageData(path) {
+  if (encoded.has(path)) return encoded.get(path);
+  const input = sharp(join(root, 'screenshots',path));
+  const {width,height} = await input.metadata();
+  const stem = path.replace(/\.(png|webp)$/, '').replace('/','-');
+  const thumb = /^web\/(phone|mobile)/.test(path) ? 384 : 800;
+  const widths = [...new Set([Math.min(thumb,width), Math.min(width,1920)])];
+  const variants = [];
+  for (const w of widths) {
+    const name = `assets/screenshots/${stem}-${w}.webp`;
+    if (w===width && path.endsWith('.webp')) copy('screenshots/'+path,name);
+    else await input.clone().resize(w).webp({ quality:92, smartSubsample:true }).toFile(join(out,name));
+    variants.push({w,name});
+  }
+  const result = {width,height,variants};
+  encoded.set(path,result);
+  return result;
 }
 
-const mark = read('public', 'logo-mark.svg').match(/<g transform=[\s\S]*<\/g>(?=<\/g>)/);
-if (!mark) fail('could not read the logo from public/logo-mark.svg');
-const logo = `<svg viewBox="56 56 400 400" aria-hidden="true" focusable="false">${mark[0]}</svg>`;
-
-// Same drawing as TasbihIcon in src/components/icons.tsx.
-const tasbih =
-  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6">' +
-  [
-    [12, 3.9],
-    [16.6, 5.8],
-    [18.5, 10.4],
-    [16.6, 15],
-    [7.4, 15],
-    [5.5, 10.4],
-    [7.4, 5.8],
-    [12, 16.9],
-  ]
-    .map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="1.5"/>`)
-    .join('') +
-  '<path d="M12 18.4v3.4M10.4 22l1.6-1.4 1.6 1.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
-
-// --- Pages --------------------------------------------------------------------
-
-const escapeHtml = (value) =>
-  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-
-function lookup(content, path) {
-  let node = content;
-  for (const part of path.split('.')) node = node?.[part];
-  return typeof node === 'string' ? node : undefined;
-}
-
-const keysOf = (value, prefix = '') =>
-  typeof value === 'object' && value !== null
-    ? Object.entries(value).flatMap(([key, child]) => keysOf(child, `${prefix}${key}.`))
-    : [prefix.slice(0, -1)];
-
-const template = read('site', 'template.html');
-const contents = Object.fromEntries(
-  LANGUAGES.map(({ lang }) => [lang, JSON.parse(read('site', `content.${lang}.json`))]),
-);
-const reference = keysOf(contents.en).sort().join('\n');
-for (const { lang } of LANGUAGES) {
-  if (keysOf(contents[lang]).sort().join('\n') !== reference) fail(`site/content.${lang}.json does not have the same keys as the English file`);
-}
-
-for (const { lang, dir, path } of LANGUAGES) {
-  const other = LANGUAGES.find((entry) => entry.lang !== lang);
-  const depth = path === '' ? './' : '../';
-  const values = {
-    lang,
-    dir,
-    root: depth,
-    self: path,
-    other: other.path,
-    otherLang: other.lang,
-    logo,
-    tasbih,
-    releases: `${REPOSITORY}/releases`,
-    repository: REPOSITORY,
-    phoneFrame: PHONE_FRAME,
-    themeLight: COLOR_TOKENS.light.background,
-    themeDark: COLOR_TOKENS.dark.background,
+async function previews(t, lang, prefix) {
+  const images = {};
+  for (const [key, base] of Object.entries(screenshots)) {
+    const path = [base+'-'+lang,base].flatMap(stem=>[stem+'.png',stem+'.webp'])
+      .find(file=>existsSync(join(root, 'screenshots',file)));
+    if (!path) continue;
+    const {width,height,variants} = await imageData(path);
+    const full = prefix + variants.at(-1).name;
+    const srcset = variants.map(({name,w})=>`${prefix}${name} ${w}w`).join(', ');
+    const title = escape(t.screens[key]);
+    const tag = (alt, sizes) => `<img src="${full}" srcset="${srcset}" sizes="${sizes}" alt="${alt}" width="${width}" height="${height}" ${alt ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
+    images[key] = {tag,full,title,link:`<a href="${full}">${tag('','(max-width: 640px) 90vw, 540px')}<span>${title}${icon.ExternalLink}</span></a>`};
+  }
+  const device = async (frame, name, sizes) => {
+    const readShot = scheme => imageData(`web/${frame}-${scheme}-${lang}.webp`);
+    const light = await readShot('light');
+    const dark = await readShot('dark');
+    const set = shot => shot.variants.map(({name,w})=>`${prefix}${name} ${w}w`).join(', ');
+    return `<div class="${frame}"><picture>
+      <source media="(prefers-color-scheme:dark)" srcset="${set(dark)}" sizes="${sizes}">
+      <img src="${prefix}${light.variants.at(-1).name}" srcset="${set(light)}" sizes="${sizes}"
+        width="${light.width}" height="${light.height}" alt="${escape(t.hero[name])}" fetchpriority="high">
+    </picture></div>`;
   };
-
-  const html = template.replace(/\{\{([\w.]+)\}\}/g, (placeholder, key) => {
-    if (key.startsWith('t.')) {
-      const text = lookup(contents[lang], key.slice(2));
-      if (text === undefined) fail(`missing text "${key.slice(2)}" in site/content.${lang}.json`);
-      return escapeHtml(text);
-    }
-    if (key.startsWith('icon.')) return icon(key.slice(5));
-    if (key in values) return values[key];
-    return fail(`unknown placeholder ${placeholder}`);
-  });
-
-  mkdirSync(join(out, path), { recursive: true });
-  writeFileSync(join(out, path, 'index.html'), html, 'utf8');
+  const preview = await device('laptop','desktop','(max-width: 896px) 75vw, 620px') +
+    await device('phone','mobile','(max-width: 896px) 18vw, 138px');
+  const slides = [['prayers','prayer'],['quran','quran'],['adhkar','adhkar'],['calendar','hijri'],['settings','appearance']];
+  const tour = slides.map(([key,topic])=>{
+    const {full,title,tag} = images[key];
+    const copy = topic==='appearance' ? t.screens : t.features;
+    return `<article class="slide" id="slide-${key}">
+      <div class="caption"><h3>${escape(copy[topic])}</h3><p>${escape(copy[topic+'Body'])}</p></div>
+      <a class="shot" href="${full}" aria-label="${title}">${tag('', '(max-width: 896px) 90vw, 760px')}</a>
+    </article>`;
+  }).join('');
+  const tabs = slides.map(([key])=>`<button type="button" aria-controls="slide-${key}">${escape(t.screens[key])}</button>`).join('');
+  const ordered=['quran','winWidget','winPlayer','khatma','dark','ramadan','qiblah','settings','trust','winQuran','winHome','winDark','winRead','winAudio','winAmoled','winPaper','home','mobile','player','adhkar','calendar','prayers','day','parchment','amoled'].map(k=>images[k]?.link).filter(Boolean);
+  const gallery = `<section class="wrap block gallery" id="screens" aria-label="${escape(t.screens.tour)}">
+    <div class="tour-heading"><h2>${escape(t.screens.title)}</h2>
+      <div class="controls" hidden>
+        <button type="button" data-prev aria-label="${escape(t.screens.previous)}">${icon.ArrowLeft}</button>
+        <button type="button" data-play="${escape(t.screens.play)}" data-pause="${escape(t.screens.pause)}">${icon.Play}${icon.Pause}</button>
+        <button type="button" data-next aria-label="${escape(t.screens.next)}">${icon.ArrowRight}</button>
+      </div>
+    </div>
+    <div class="selection" hidden>${tabs}</div>
+    <div class="slides">${tour}</div>
+    <details class="archive"><summary>${escape(t.screens.expand)} · ${ordered.length}</summary>
+      <p>${escape(t.screens.hint)}</p><div class="shots">${ordered.join('')}</div>
+    </details>
+  </section>`;
+  return {preview,gallery};
 }
 
-copyFileSync(join(root, 'public', 'favicon.svg'), join(out, 'favicon.svg'));
-copyFileSync(join(root, 'site', PHONE_FRAME), join(out, 'assets', PHONE_FRAME));
-writeFileSync(join(out, '.nojekyll'), '', 'utf8');
-
-// --- The web app, under /app/ ---------------------------------------------------
-
-const appBuild = join(root, 'dist');
-if (existsSync(join(appBuild, 'index.html'))) {
-  cpSync(appBuild, join(out, 'app'), { recursive: true });
-  console.log('✓ landing page built, with the web app under /app/');
-} else {
-  console.log('✓ landing page built (run `npm run build` first to include the web app under /app/)');
+const urls = [];
+const template = read('site/template.html');
+for (const [lang,t] of [['en',en],['ar',ar]]) {
+  const arabic = lang === 'ar';
+  const base = arabic ? 'ar/' : '';
+  const otherLang = arabic ? 'en':'ar';
+  const logo = read(`brand/lockup-${lang}.svg`).replace('<svg ','<svg aria-hidden="true" focusable="false" ');
+  const {preview,gallery} = await previews(t,lang, arabic ? '../':'./');
+  const platform = platformDownloads(version,repo,t,icon,escape,process.env.SITE_RELEASE);
+  for (const route of ['', 'download/']) {
+    const path = base + route;
+    const prefix = '../'.repeat(path.split('/').length-1) || './';
+    const home = prefix + base;
+    const canonical = origin + path;
+    const other = prefix + (arabic ? '' : 'ar/') + route;
+    const downloads = home + 'download/';
+    const title = escape(route ? t.meta.install : t.meta.title);
+    const description = escape(route ? t.meta.installDescription : t.meta.description);
+    const schema = JSON.stringify({
+      '@context':'https://schema.org','@type':'SoftwareApplication', name:t.brand,
+      url:origin+'app/', applicationCategory:'LifestyleApplication',
+      inLanguage:['ar','en'],softwareVersion:version,operatingSystem:'Web',
+      author:{'@type':'Person',name:'Zyad Mohamed',url:'https://fut0r.arabdev.site'},
+      offers:{'@type':'Offer',price:'0',priceCurrency:'USD'},
+      license:repo+'/blob/main/LICENSE',
+    }).replaceAll('<','\\u003c');
+    const links = [
+      [home+'#features',t.nav.features],
+      ...(gallery ? [[home+'#screens',t.nav.screens]] : []),
+      [downloads,t.nav.install],[home+'#changes',t.nav.changes],[home+'#privacy',t.nav.privacy],[repo,t.nav.source],
+    ].map(([href,label])=>`<a href="${href}">${escape(label)}</a>`).join('\n');
+    const values = {
+      lang,dir:arabic ? 'rtl':'ltr',root:prefix,origin,repo,route,otherLang,other,home,downloads,
+      subset:arabic ? 'arabic':'latin',app:(hasApp ? prefix : origin)+'app/',
+      title,description,canonical,version:escape(version),schema,logo,links,gallery,preview,
+    };
+    const html = template.replace('{{body}}', read(route ? 'site/download.html' : 'site/landing.html'))
+      .replace(/\{\{([\w.]+)\}\}/g, (_,key)=>{
+        const [namespace,...props] = key.split('.');
+        const value = namespace === 't' ? props.reduce((obj,p)=>obj?.[p], t) :
+          namespace === 'icon' ? icon[props[0]] : namespace==='platform' ? platform[props[0]] : values[key];
+        if (typeof value !== 'string') throw new Error(`Unresolved placeholder ${key}`);
+        return namespace === 't' ? escape(value) : value;
+      });
+    write(path+'index.html',html);
+    urls.push(canonical);
+  }
 }
+write('robots.txt',`User-agent: *\nAllow: /\nSitemap: ${origin}sitemap.xml\n`);
+write('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(url=>`  <url><loc>${url}</loc></url>`).join('\n')}
+</urlset>\n`);
+if (hasApp) cpSync(join(root,'dist'),join(out,'app'),{recursive:true});
+console.log(`Built ${urls.length} pages for ${version}, ${encoded.size} captures, ${hasApp ? 'local app' : 'official app link'}`);

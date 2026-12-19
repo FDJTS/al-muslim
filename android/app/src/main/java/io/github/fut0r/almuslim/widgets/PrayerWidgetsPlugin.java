@@ -3,6 +3,7 @@ package io.github.fut0r.almuslim.widgets;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -17,11 +18,23 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "PrayerWidgets")
 public class PrayerWidgetsPlugin extends Plugin {
 
+    static final String SECTION = "io.github.fut0r.almuslim.OPEN_SECTION";
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        if (!SECTION.equals(intent.getAction())) return;
+        String path = intent.getStringExtra("path");
+        if (path == null || !path.matches("/(quran|khatma|prayers|calendar|adhkar/(morning|evening))")) return;
+        JSObject event = new JSObject();
+        event.put("path", path);
+        notifyListeners("openSection", event, true);
+    }
+
     @PluginMethod
     public void update(PluginCall call) {
         String data = call.getString("data");
-        if (data == null) {
-            call.reject("Missing widget data");
+        if (WidgetData.parse(data) == null) {
+            call.reject("Invalid widget schedule");
             return;
         }
         Context context = getContext();

@@ -1,136 +1,163 @@
 {
   "brand": "Al-Muslim",
   "meta": {
-    "title": "Al-Muslim — prayer times, Quran and adhkar, private and offline",
-    "description": "A free, open-source Islamic companion: accurate prayer times with the adhan, the full Quran with seven reciters, adhkar, qiblah, Hijri calendar and Android widgets. No accounts, no ads, no tracking."
+    "title": "Al-Muslim · Prayer times, Quran and daily adhkar",
+    "description": "Find prayer times, read the Quran with tafsir, keep your daily adhkar and check the qiblah. Free and open source, with offline reading and no account.",
+    "install": "Install Al-Muslim · Web and platform downloads",
+    "installDescription": "Install the web app, check the status of each platform and find official Al-Muslim releases."
   },
   "nav": {
     "skip": "Skip to content",
-    "label": "Sections",
+    "label": "Main navigation",
     "features": "Features",
+    "screens": "Screenshots",
+    "install": "Downloads",
+    "changes": "What’s new",
     "privacy": "Privacy",
-    "get": "Get the app",
-    "otherLanguage": "العربية"
+    "source": "GitHub",
+    "other": "العربية",
+    "home": "Home",
+    "more": "Menu",
+    "guide": "Guide"
   },
   "hero": {
-    "eyebrow": "Free and open source",
-    "title": "Your daily worship, in one calm app",
-    "body": "Accurate prayer times with the adhan, the full Quran with seven reciters, daily adhkar, the qiblah and the Hijri calendar. It works without the internet and keeps everything on your device.",
-    "note": "No account. No ads. No tracking."
-  },
-  "cta": {
-    "web": "Open the web app",
-    "android": "Android APK",
-    "source": "View on GitHub"
-  },
-  "preview": {
-    "hijri": "24 Rabi' al-Thani 1448 AH",
-    "gregorian": "Monday, October 5, 2026",
-    "city": "Alexandria",
-    "next": "Next prayer",
-    "now": "Now: Dhuhr",
-    "nowTag": "Now",
-    "nextTag": "Next",
-    "fajr": "Fajr",
-    "sunrise": "Sunrise",
-    "dhuhr": "Dhuhr",
-    "asr": "Asr",
-    "maghrib": "Maghrib",
-    "isha": "Isha",
-    "fajrTime": "5:29 AM",
-    "sunriseTime": "6:56 AM",
-    "dhuhrTime": "12:50 PM",
-    "asrTime": "4:09 PM",
-    "maghribTime": "6:41 PM",
-    "ishaTime": "7:58 PM",
-    "nav": {
-      "home": "Home",
-      "prayers": "Prayers",
-      "quran": "Quran",
-      "adhkar": "Adhkar",
-      "more": "More"
-    }
+    "eyebrow": "New in Al-Muslim",
+    "title": "Prayer times and",
+    "subtitle": "your daily Quran.",
+    "body": "See when the next prayer begins, pick up at your last ayah and read your daily adhkar, even offline.",
+    "web": "Open web app",
+    "note": "Free and open source. No ads or accounts.",
+    "desktop": "Today’s prayer times on a computer",
+    "mobile": "Next prayer countdown on a mobile browser"
   },
   "features": {
-    "eyebrow": "What it does",
-    "title": "Everything a Muslim needs each day, and nothing more",
-    "prayer": {
-      "title": "Prayer times",
-      "body": "Calculated on your device with seventeen recognised methods, Shafi'i or Hanafi Asr, and correct time zones and daylight saving."
-    },
-    "adhan": {
-      "title": "Adhan at every prayer",
-      "body": "The adhan by Mishary Rashid Alafasy at each of the five prayers, scheduled on your phone. No server is involved."
-    },
-    "quran": {
-      "title": "The Quran",
-      "body": "All 114 surahs in Uthmani script, with search in everyday Arabic, bookmarks, your reading position, adjustable text size, and a short tafsir of each ayah."
-    },
-    "audio": {
-      "title": "Seven reciters",
-      "body": "Listen to Abdul Basit, Al-Husary, Al-Minshawi, As-Sudais, Al-Muaiqly, Al-Ghamdi or Alafasy. The text follows along ayah by ayah. Repeat an ayah, and change the volume in the app. The recitation keeps playing when you leave."
-    },
-    "adhkar": {
-      "title": "Adhkar",
-      "body": "Morning, evening, sleep and after-prayer adhkar, each with its source and a counter that remembers your progress."
-    },
-    "qiblah": {
-      "title": "Qiblah",
-      "body": "A compass that uses your phone's sensors and corrects for magnetic declination, with the exact bearing from where you are."
-    },
-    "calendar": {
-      "title": "Hijri calendar",
-      "body": "Hijri and Gregorian dates side by side, adjustable to the moon sighting where you live."
-    },
-    "widgets": {
-      "title": "Home screen widgets",
-      "body": "The next prayer with the Hijri date and a live countdown, or today's times and how long is left, on your Android home screen."
-    }
+    "intro": "Features",
+    "title": "From Fajr to Isha",
+    "prayer": "See the day’s prayer times",
+    "prayerBody": "Choose your city and calculation method. Compare the times with your local timetable and adjust each prayer separately.",
+    "travel": "Find your direction",
+    "travelBody": "Check the qiblah bearing in degrees, even on a computer. On a phone with a supported compass, follow the live direction and watch for calibration warnings.",
+    "quran": "Pick up where you left off",
+    "quranBody": "Search all 114 surahs on your device, bookmark an ayah and open Al-Mukhtasar tafsir in Arabic or English.",
+    "audio": "Listen and repeat",
+    "audioBody": "Choose your reciter and start at any ayah. Follow the highlighted text as you listen, or repeat a verse while memorising it. Streaming needs an internet connection.",
+    "adhkar": "Keep your place in the adhkar",
+    "adhkarBody": "Read the morning and evening collections with their sources. Tap at your own pace and come back to the count you saved today.",
+    "hijri": "Plan around the Hijri calendar",
+    "hijriBody": "Switch between Gregorian and Hijri months, check the approximate start of Ramadan and adjust the date for your local moon sighting.",
+    "khatma": "Set a daily portion",
+    "khatmaBody": "Choose when you want to finish a khatma and confirm the ayahs you read. Your plan divides what remains across the days left.",
+    "ramadan": "Prepare for Ramadan",
+    "ramadanBody": "Review Fajr and Maghrib for the month. Print the timetable from your browser or save the times as a spreadsheet file."
+  },
+  "screens": {
+    "title": "Inside Al-Muslim",
+    "hint": "Open a screenshot to see it at full size.",
+    "home": "Prayer times on the web",
+    "mobile": "Mobile web home",
+    "quran": "Quran reader",
+    "player": "Recitation controls",
+    "dark": "Dark mode",
+    "qiblah": "Qiblah",
+    "settings": "Settings",
+    "trust": "Sources and privacy",
+    "khatma": "Khatma plan",
+    "ramadan": "Ramadan",
+    "winHome": "Windows home",
+    "winQuran": "Windows Quran reader",
+    "winWidget": "Prayer widget on Windows",
+    "winDark": "Windows in dark mode",
+    "winPlayer": "Windows recitation player",
+    "winRead": "Reading widget on Windows",
+    "winAudio": "Audio widget on Windows",
+    "expand": "All screenshots",
+    "winAmoled": "Windows in AMOLED mode",
+    "winPaper": "Windows in Parchment mode",
+    "adhkar": "Daily adhkar",
+    "calendar": "Calendar",
+    "prayers": "Prayer times",
+    "day": "Day overview",
+    "amoled": "AMOLED mode",
+    "parchment": "Parchment mode",
+    "next": "Next screenshot",
+    "previous": "Previous screenshot",
+    "play": "Play slideshow",
+    "pause": "Pause slideshow",
+    "tour": "Screenshot carousel",
+    "appearance": "Appearance",
+    "appearanceBody": "Choose light, dark, parchment or pure black, or let Al-Muslim follow your device."
   },
   "privacy": {
-    "eyebrow": "Private by design",
-    "title": "Your worship is nobody else's business",
-    "body": "Al-Muslim has no server. It cannot collect anything about you, because there is nowhere for it to go.",
-    "accounts": "No accounts, no ads and no analytics.",
-    "tracking": "No third-party code watching what you do.",
-    "location": "Your location is used on your device only, and it is optional: you can pick a city instead.",
-    "offline": "Prayer times, the Quran, adhkar, the qiblah and the calendar all work offline.",
-    "network": "The one time it uses the internet is to stream a recitation when you press play."
+    "label": "Your data",
+    "title": "Your reading stays on your device.",
+    "local": "Prayer times are calculated locally. Choose your city by hand or allow location access. Bookmarks and settings stay on the device. Clearing its app or browser data can erase them.",
+    "network": "The web app downloads its files on first use and checks for updates. When you play a recitation, MP3Quran receives the audio request. Desktop update checks contact GitHub. There are no advertising or analytics services.",
+    "sources": "Text and sources",
+    "sourcesBody": "The Uthmani text comes from Tanzil. Al-Mukhtasar tafsir is published by the Tafsir Center. Check the references beside each dhikr.",
+    "tanzil": "Tanzil",
+    "tafsir": "Tafsir Center",
+    "audio": "MP3Quran"
   },
-  "design": {
-    "eyebrow": "Made with care",
-    "title": "Simple, fast and for everyone",
-    "languages": {
-      "title": "Arabic and English",
-      "body": "A complete right-to-left Arabic interface, not just a translation."
-    },
-    "themes": {
-      "title": "Four themes",
-      "body": "Light, dark, true-black AMOLED, or follow your system."
-    },
-    "access": {
-      "title": "Accessible",
-      "body": "Built for screen readers, large text, keyboard navigation and reduced motion."
-    }
+  "faq": {
+    "title": "Frequently asked questions",
+    "offline": "Will my browser keep the offline files?",
+    "offlineBody": "Browsers can remove cached files if storage runs low. After clearing site data you’ll need a connection to download the app again, and a backup to restore your personal data.",
+    "alerts": "Will I get reminders with the browser closed?",
+    "alertsBody": "Web reminders depend on the browser staying active. On Android, check notification permissions and battery settings. A powered-off device cannot sound a reminder.",
+    "widget": "Can I see the prayer time outside the app?",
+    "widgetBody": "Look for Al-Muslim in the Android home screen widget picker. The desktop candidate includes small windows for prayer, reading and audio. The web app does not install system widgets.",
+    "city": "Why do my times differ from the mosque?",
+    "cityBody": "Check your city, time zone, calculation method and Asr setting. Congregational prayer and the Friday sermon follow the mosque’s schedule."
   },
   "get": {
-    "eyebrow": "Get the app",
-    "title": "Free, on any device",
-    "web": {
-      "title": "In your browser",
-      "body": "Open it on any phone or computer and add it to your home screen. It keeps working offline."
-    },
-    "android": {
-      "title": "Android",
-      "body": "Download the APK from GitHub Releases. It adds adhan notifications with the app closed and home screen widgets."
-    },
-    "source": {
-      "title": "Source code",
-      "body": "Read it, build it yourself or contribute. Corrections to any religious text are especially welcome."
-    }
+    "title": "Choose your edition",
+    "intro": "Open the web app or choose your platform. Direct downloads appear when the files are published on GitHub.",
+    "link": "Installation guide",
+    "app": "Web and PWA",
+    "appBody": "Open the app in a recent browser and let the first download finish. Choose Install app or Add to Home Screen in the browser menu, if available.",
+    "android": "Android",
+    "androidBody": "Use the APK for direct installation. If you installed from a store, update through that same store.",
+    "ios": "iPhone and iPad",
+    "iosBody": "Open the web app in Safari, select Share, then Add to Home Screen. A native iOS app has not been released.",
+    "releases": "GitHub Releases",
+    "notes": "Previous Android release notes",
+    "changes": "What’s new in Al-Muslim 3.0?",
+    "changesBody": "See your next prayer, date and city together in a scene that changes through the day. Choose your home sections, plan a khatma, repeat ayahs while memorising and search across the app.",
+    "review": "Check the version and release notes before installing. Back up your data first. Use your store or package manager to update a copy it installed.",
+    "history": "Universal APK for Android 7.0 or later. File size 13,270,941 bytes. Its verified v2 signature matches the previous release certificate.",
+    "certificate": "Signing certificate SHA-256",
+    "windows": "Windows",
+    "mac": "macOS",
+    "linux": "Linux",
+    "pending": "In review",
+    "allChanges": "Read the release notes",
+    "verify": "File checksum",
+    "download": "Download",
+    "windowsBody": "Installer for 64-bit x64 Windows PCs.",
+    "macBody": "Choose Apple silicon for M-series Macs or Intel for older Macs.",
+    "linuxBody": "Allow execution to run the AppImage, or choose DEB for Debian and Ubuntu or RPM for Fedora."
   },
   "footer": {
-    "license": "Al-Muslim is free software under the GNU General Public License v3.0.",
-    "developer": "Developed by Zyad Mohamed."
+    "by": "Created by",
+    "contribute": "Contribute",
+    "issues": "Support and feedback",
+    "security": "Report a vulnerability privately",
+    "license": "Code licence",
+    "credits": "Artwork and credits",
+    "fonts": "Font licence",
+    "icons": "Icon licences",
+    "project": "An ArabDev project"
+  },
+  "guide": {
+    "title": "Using Al-Muslim",
+    "start": "Reading offline",
+    "body": "Open the web app and let it finish saving its files. You can then read the Quran, tafsir and adhkar and check prayer times offline. Audio streaming needs a connection.",
+    "backup": "Keeping your data",
+    "backupBody": "Before changing devices or clearing browser data, export a backup in Settings and keep the file somewhere safe. Import it from Settings on the new device.",
+    "source": "Open-source development",
+    "sourceBody": "Review the code, report a problem or suggest improvements on GitHub. The code is licensed under GPL-3.0-only. Texts and fonts have their own terms.",
+    "support": "Platform features and limits",
+    "sources": "Data sources",
+    "repo": "Project repository"
   }
 }

@@ -1,0 +1,48 @@
+<section class="wrap block download">
+  <p class="label">{{t.nav.install}}</p>
+  <h1>{{t.get.title}}</h1>
+  <p class="lead">{{t.get.intro}}</p>
+  <article class="split">
+    <h2>{{t.get.app}}</h2>
+    <div>
+      <p class="label">{{t.hero.eyebrow}} <bdi dir="ltr">v{{version}}</bdi></p>
+      <p>{{t.get.appBody}}</p>
+      <a class="primary" href="{{app}}">{{icon.Globe}}{{t.hero.web}}</a>
+    </div>
+  </article>
+  <article class="split">
+    <h2>{{t.get.android}}</h2>
+    <div>
+      <p>{{t.get.androidBody}}</p>
+      {{platform.android}}
+      <a class="text" href="{{repo}}/releases/tag/v2.1.0">{{t.get.notes}}{{icon.ExternalLink}}</a>
+      <details>
+        <summary><bdi dir="ltr">v2.1.0 · APK · SHA-256</bdi></summary>
+        <p>{{t.get.history}}</p>
+        <code dir="ltr">14bdba28e313d9b7b758d8a8fceaaff4c0c6115d47aa1d4793fd3cffd31622df</code>
+        <p>{{t.get.certificate}}</p>
+        <code dir="ltr">ee546b4be0ffed2fc2b1f102e2d17d38d54bc203c8df0a93dad94c6e431a22a0</code>
+      </details>
+    </div>
+  </article>
+  <article class="split">
+    <h2>Windows</h2>
+    <div><p>{{t.get.windowsBody}}</p>{{platform.windows}}</div>
+  </article>
+  <article class="split">
+    <h2>macOS</h2>
+    <div><p>{{t.get.macBody}}</p>{{platform.mac}}</div>
+  </article>
+  <article class="split">
+    <h2>Linux</h2>
+    <div><p>{{t.get.linuxBody}}</p>{{platform.linux}}</div>
+  </article>
+  <article class="split">
+    <h2>{{t.get.ios}}</h2>
+    <p>{{t.get.iosBody}}</p>
+  </article>
+  <div class="split">
+    <a class="text" href="{{repo}}/releases">{{t.get.releases}}{{icon.ExternalLink}}</a>
+    <p>{{t.get.review}}</p>
+  </div>
+</section>

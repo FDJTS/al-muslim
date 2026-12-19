@@ -1,141 +1,183 @@
-import ChevronLeftOutlined from '@mui/icons-material/ChevronLeftOutlined';
-import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
-import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Typography from '@mui/material/Typography';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { AppHeader } from '@/components/AppHeader';
-import { Directional } from '@/components/icons';
-import { LocationDialog, locationLabel } from '@/components/LocationDialog';
-import { PageContent, Surface } from '@/components/Page';
-import { PrayerTimesList } from '@/components/prayer';
-import { SettingItem, SettingsSection } from '@/components/settings';
-import { EmptyState, ErrorState } from '@/components/states';
-import { toHijri } from '@/domain/hijri';
-import { addDays, deviceTimeZone } from '@/domain/time';
-import { usePageTitle } from '@/hooks/useDeviceFeatures';
-import { useCalculation, useDayTimes, useLivePrayerState, useToday } from '@/hooks/usePrayerTimes';
+import { Link, useSearchParams } from 'react-router';
+import { Page, useCopy } from '@/components/Page';
+import { Times } from '@/components/prayer';
 import { useI18n } from '@/i18n';
-import { formatGregorian, formatHijri } from '@/i18n/format';
-import { useSavedLocation } from '@/stores/location';
+import { formatTime, formatGregorian, formatHijri } from '@/i18n/format';
+import { useToday, useCalculation, useDayTimes } from '@/hooks/usePrayerTimes';
+import { useNow } from '@/hooks/useNow';
 import { useSettings } from '@/stores/settings';
+import { useSavedLocation } from '@/stores/location';
+import { calculateDayTimes } from '@/domain/prayer/calculate';
+import { PRAYER_IDS } from '@/domain/prayer/types';
+import { toHijri, hijriMonthView } from '@/domain/hijri';
+import { civilDateKey, addDays, weekdayOf, civilDateInZone } from '@/domain/time';
+import { validDate } from '@/stores/journal';
+import { download } from '@/services/backup';
+import { isNative } from '@/services/platform';
+import { nativeFilesAvailable, saveNativeFile } from '@/services/nativeFiles';
 
-export default function PrayerTimesPage() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const { hijriAdjustment } = useSettings();
-  const { method, madhab, automatic } = useCalculation();
-  const location = useSavedLocation();
-  const { now, state } = useLivePrayerState();
-  const today = useToday(now);
-  const [offset, setOffset] = useState(0);
-  const [locationOpen, setLocationOpen] = useState(false);
-  usePageTitle(t('prayerTimes.title'), t('app.name'));
-
-  const date = useMemo(() => addDays(today, offset), [today, offset]);
-  const times = useDayTimes(date);
-  const isToday = offset === 0;
-
+export default function PrayerTimesPage({ ramadan = false }: { ramadan?: boolean }) {
+  const now = useNow(60000),
+    today = useToday(now),
+    i = useI18n(),
+    { t } = i,
+    c = useCopy();
+  const { hour12, hijriAdjustment, offsets } = useSettings(),
+    location = useSavedLocation(),
+    { method, madhab } = useCalculation();
+  const [params] = useSearchParams();
+  const [exportError, failed] = useState(false);
+  const [selected, set] = useState(params.get('date') ?? ''),
+    [yearly, annual] = useState(false);
+  const date = validDate(selected) ? civilDateInZone(new Date(selected + 'T12:00:00Z'), 'UTC') : today;
+  const times = useDayTimes(date),
+    { year, month } = date;
+  const hijri = toHijri(date, hijriAdjustment);
+  const rows = useMemo(() => {
+    if (!location) return [];
+    const start = { year, month: yearly ? 1 : month, day: 1 };
+    const days = ramadan
+      ? hijriMonthView(hijri.year + Number(hijri.month > 9), 9, hijriAdjustment).days.map((d) => d.civil)
+      : Array.from({ length: yearly ? 366 : 31 }, (_, n) => addDays(start, n)).filter((d) =>
+          yearly ? d.year === year : d.month === month,
+        );
+    return days.map((day) => ({
+      day,
+      times: calculateDayTimes({ coordinates: location, date: day, method, madhab, offsets }),
+    }));
+  }, [location, year, month, yearly, ramadan, hijri.year, hijri.month, hijriAdjustment, method, madhab, offsets]);
+  const keys = ramadan ? (['fajr', 'maghrib'] as const) : PRAYER_IDS;
+  const table = rows.map(({ day, times }, k) => [
+    civilDateKey(day),
+    ...(ramadan ? [String(k + 1)] : []),
+    ...keys.map((key) => (times ? formatTime(i, times[key], { hour12, timeZone: location?.timeZone }) : '—')),
+  ]);
+  const header = [
+    t('calendar.gregorian'),
+    ...(ramadan ? [c('Ramadan', 'رمضان')] : []),
+    ...keys.map((k) => i.dictionary.prayers[k]),
+  ];
+  const saveCsv = async () => {
+    const csv = '\uFEFF' + [header, ...table].map((row) => row.join(',')).join('\r\n');
+    const filename = 'prayers-' + year + '.csv';
+    failed(false);
+    try {
+      if (isNative) await saveNativeFile(filename, csv);
+      else if (window.alMuslimDesktop) await window.alMuslimDesktop.saveCsv(csv);
+      else download(csv, filename, 'text/csv');
+    } catch {
+      failed(true);
+    }
+  };
   return (
-    <>
-      <AppHeader title={t('prayerTimes.title')} />
-      <PageContent>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mx: -1 }}>
-          <IconButton onClick={() => setOffset((value) => value - 1)} aria-label={t('prayerTimes.previousDay')}>
-            <Directional>
-              <ChevronLeftOutlined />
-            </Directional>
-          </IconButton>
-          <Box sx={{ flex: 1, textAlign: 'center', minWidth: 0 }} aria-live="polite">
-            <Typography variant="subtitle1" component="p">
-              {isToday ? `${t('common.today')} · ` : ''}
-              {formatGregorian(i18n, date, 'full')}
-            </Typography>
-            <Typography variant="body2" color="textSecondary" component="p">
-              {formatHijri(i18n, toHijri(date, hijriAdjustment))}
-            </Typography>
-          </Box>
-          <IconButton onClick={() => setOffset((value) => value + 1)} aria-label={t('prayerTimes.nextDay')}>
-            <Directional>
-              <ChevronRightOutlined />
-            </Directional>
-          </IconButton>
-        </Box>
-
-        {!isToday && (
-          <Button variant="outlined" onClick={() => setOffset(0)} sx={{ alignSelf: 'center', mt: -1.5 }}>
-            {t('prayerTimes.backToToday')}
-          </Button>
-        )}
-
-        {!location ? (
-          <Surface>
-            <EmptyState
-              compact
-              icon={<PlaceOutlined />}
-              title={t('home.locationNeededTitle')}
-              body={t('home.locationNeededBody')}
-              actions={
-                <Button variant="contained" onClick={() => setLocationOpen(true)}>
-                  {t('home.locationNeededTitle')}
-                </Button>
-              }
-            />
-          </Surface>
-        ) : !times ? (
-          <Surface>
-            <ErrorState
-              compact
-              title={t('home.timesUnavailableTitle')}
-              body={t('home.timesUnavailableBody')}
-              actions={
-                <Button variant="outlined" onClick={() => setLocationOpen(true)}>
-                  {t('location.chooseCity')}
-                </Button>
-              }
-            />
-          </Surface>
-        ) : (
-          <PrayerTimesList
-            times={times}
-            date={date}
-            timeZone={location.timeZone}
-            status={isToday && state.kind === 'ready' ? state.status : undefined}
-            now={isToday ? now : undefined}
+    <Page
+      title={ramadan ? c('Ramadan timetable', 'إمساكية رمضان') : t('prayerTimes.title')}
+      actions={<Link to="/settings?find=prayer">{t('prayerTimes.details')}</Link>}
+    >
+      <div className="between noPrint">
+        <label>
+          {t('calendar.gregorian')}{' '}
+          <input
+            type="date"
+            min="1900-01-01"
+            max="2200-12-31"
+            value={civilDateKey(date)}
+            onChange={(e) => e.target.validity.valid && set(e.target.value)}
           />
-        )}
-
-        {location && (
-          <SettingsSection
-            title={t('prayerTimes.details')}
-            action={
-              <Button component={Link} to="/settings" size="small" sx={{ mx: -1 }}>
-                {t('prayerTimes.changeInSettings')}
-              </Button>
-            }
-          >
-            <SettingItem
-              label={t('prayerTimes.method')}
-              description={t(`methods.${method}`)}
-              value={automatic ? t('prayerTimes.automatic') : undefined}
-            />
-            <SettingItem label={t('prayerTimes.madhab')} description={t(`madhab.${madhab}`)} />
-            <SettingItem
-              label={t('prayerTimes.location')}
-              description={locationLabel(i18n, location)}
-              onClick={() => setLocationOpen(true)}
-            />
-            <SettingItem
-              label={t('prayerTimes.timeZone')}
-              description={location.timeZone ?? deviceTimeZone() ?? t('prayerTimes.deviceTimeZone')}
-            />
-          </SettingsSection>
-        )}
-      </PageContent>
-      <LocationDialog open={locationOpen} onClose={() => setLocationOpen(false)} />
-    </>
+        </label>
+        <div className="row">
+          {([-1, 0, 1] as const).map((n) => (
+            <button key={n} onClick={() => set(n ? civilDateKey(addDays(date, n)) : '')}>
+              {t(n === 0 ? 'common.today' : n === 1 ? 'prayerTimes.nextDay' : 'prayerTimes.previousDay')}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p>
+        {formatGregorian(i, date, 'full')} · {formatHijri(i, hijri)}
+      </p>
+      {!location ? (
+        <Link to="/settings?find=location">{t('home.locationNeededTitle')}</Link>
+      ) : (
+        <>
+          {ramadan ? (
+            <section className="panel">
+              <img src="./art/ramadan.svg" alt="" className="heroArt" />
+              <p>
+                {c(
+                  'Suhoor ends at Fajr. Iftar begins at Maghrib. Dates are estimates until the local sighting.',
+                  'ينتهي السحور عند الفجر ويبدأ الإفطار عند المغرب. التواريخ تقديرية حتى ثبوت الرؤية.',
+                )}
+              </p>
+              {hijri.month === 9 && (
+                <p>
+                  {c('Days left after today', 'الأيام المتبقية بعد اليوم')} · {rows.length - hijri.day}
+                </p>
+              )}
+              <Link to="/khatma">{c('Plan a khatma', 'خطة الختمة')}</Link>
+            </section>
+          ) : (
+            <>
+              {times ? <Times times={times} /> : <p role="alert">{t('home.timesUnavailableTitle')}</p>}
+              {weekdayOf(date) === 5 && (
+                <p>{c('Ask your mosque for the Friday sermon time.', 'اسأل مسجدك عن موعد خطبة الجمعة.')}</p>
+              )}
+            </>
+          )}
+          <p>
+            {i.dictionary.methods[method]} · {i.dictionary.madhab[madhab]} ·{' '}
+            <bdi>{location.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}</bdi>
+          </p>
+          <div className="between noPrint">
+            {!ramadan && (
+              <label>
+                <input type="checkbox" checked={yearly} onChange={(e) => annual(e.target.checked)} />{' '}
+                {c('Whole year', 'السنة كاملة')}
+              </label>
+            )}
+            <div className="row">
+              {(!isNative || nativeFilesAvailable) && <button onClick={() => void saveCsv()}>CSV</button>}
+              {window.alMuslimDesktop && (
+                <button onClick={() => void window.alMuslimDesktop?.savePdf().catch(() => failed(true))}>
+                  PDF
+                </button>
+              )}
+              {!isNative && !window.alMuslimDesktop && typeof window.print === 'function' && (
+                <button onClick={() => window.print()}>{c('Print / PDF', 'طباعة / PDF')}</button>
+              )}
+            </div>
+          </div>
+          {exportError && (
+            <p role="alert">
+              {c(
+                'Could not save this timetable. Check available storage.',
+                'تعذّر حفظ الجدول. تحقق من المساحة المتاحة.',
+              )}
+            </p>
+          )}
+          <div className="scroll" tabIndex={0} role="region" aria-label={t('prayerTimes.title')}>
+            <table>
+              <thead>
+                <tr>
+                  {header.map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {table.map((row) => (
+                  <tr key={row[0]} className={row[0] === civilDateKey(today) ? 'active' : ''}>
+                    {row.map((v, j) => (
+                      <td key={j}>{v}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Page>
   );
 }
