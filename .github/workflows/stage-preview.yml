@@ -1,0 +1,90 @@
+name: Attach verified preview packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        type: string
+        description: Successful Android and release candidates workflow run ID
+        required: true
+      draft_id:
+        type: string
+        description: Existing owner-created GitHub draft release ID
+        required: true
+
+permissions: {}
+
+jobs:
+  attach:
+    if: >-
+      github.repository == 'fut0r/al-muslim' && github.ref == 'refs/heads/main' &&
+      github.actor == 'fut0r' && github.triggering_actor == 'fut0r'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+    env:
+      BUILD: ${{ inputs.build_run }}
+      DRAFT: ${{ inputs.draft_id }}
+      TAG: v3.0.0-rc.1
+    steps:
+      - name: Verify repository, successful run, commit and existing draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]+$ && "$DRAFT" =~ ^[0-9]+$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          run="$(gh api "$repo/actions/runs/$BUILD")"
+          jq -e '.event == "push" and .conclusion == "success" and .actor.login == "fut0r"
+            and .head_branch == "development/v3.0.0-rc.1"
+            and .path == ".github/workflows/android.yml"' <<< "$run"
+          commit="$(jq -r .head_sha <<< "$run")"
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          gh api "$repo/compare/$commit...$GITHUB_SHA" | jq -e '.status=="ahead" or .status=="identical"'
+          gh api "$repo/releases/$DRAFT" | jq -e --arg tag "$TAG" --arg sha "$commit" \
+            '.draft and .prerelease and .author.login=="fut0r" and .tag_name==$tag and .target_commitish==$sha'
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ github.token }}
+          name: al-muslim-v3.0.0-rc.1-draft
+          path: verified
+      - name: Verify the attested manifest and attach matching files without publishing
+        working-directory: verified/release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify SHA256SUMS --repo "$GITHUB_REPOSITORY" --source-digest "$COMMIT" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/android.yml"
+          prefix="Al-Muslim-${TAG#v}"
+          files=(
+            "al-muslim-$TAG".{apk,aab,npm.cdx.json}
+            "$prefix-win-x64.exe"
+            "$prefix-linux-x64".{AppImage,deb,rpm}
+            "$prefix-mac-"{arm64,x64}.{dmg,zip}
+            desktop-{Windows,macOS,Linux}.npm.cdx.json
+          )
+          for file in SHA256SUMS "${files[@]}"; do test -s "$file" && test ! -L "$file"; done
+          LC_ALL=C sha256sum -- "${files[@]}" | LC_ALL=C sort -k2 > ../computed
+          LC_ALL=C sort -k2 SHA256SUMS > ../expected
+          cmp ../expected ../computed
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$DRAFT"
+          for file in "${files[@]}" SHA256SUMS; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            metadata="$(gh api "$endpoint")"
+            jq -e --arg tag "$TAG" --arg commit "$COMMIT" \
+              '.draft and .prerelease and .tag_name==$tag and .target_commitish==$commit' <<< "$metadata" >/dev/null
+            asset="$(jq -c --arg file "$file" '.assets[] | select(.name==$file)' <<< "$metadata")"
+            if [[ -z "$asset" ]]; then
+              asset="$(curl --fail-with-body --silent --show-error --proto '=https' \
+                -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
+                --data-binary "@$file" "https://uploads.github.com/$endpoint/assets?name=$file")"
+            fi
+            jq -e --arg digest "$digest" --arg file "$file" \
+              '.name==$file and .digest==$digest and .state=="uploaded"' <<< "$asset" >/dev/null
+            echo "$digest  $file"
+          done

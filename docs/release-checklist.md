@@ -8,6 +8,8 @@ The [candidate workflow](../.github/workflows/android.yml) starts on pushes to `
 
 After the emulator upgrade, web tests and desktop builds succeed, download the `al-muslim-v3.0.0-rc.1-draft` artifact from that run. Confirm the commit in `notes.md`. Run `sha256sum --check --strict SHA256SUMS` inside `release/` and compare the provenance against that workflow and commit. The directory contains the signed APK and AAB, eight desktop packages, four npm inventories and the checksum list. Desktop packages are for prerelease testing and lack trusted distribution signatures. The unsigned F-Droid build, isolated debug APK and screenshots stay in separate Actions artifacts.
 
+To keep large packages on GitHub, run [Attach verified preview packages](../.github/workflows/stage-preview.yml) from main with the build run and owner-created draft IDs. The run verifies the attestation for SHA256SUMS, checks the exact file list, uploads missing files and compares remote digests. Existing files are never overwritten. Publication is separate.
+
 For the owner's GitHub draft, select the exact build commit and mark it as a pre-release. Use `notes.md` as the description and the files in `release/` as individual assets. Keep the draft private. Replace unsigned desktop packages with reviewed signed builds and regenerate checksums before considering public distribution. Check for an existing draft before creating a version tag.
 
 ## Before starting a build

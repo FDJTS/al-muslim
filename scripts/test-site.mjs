@@ -1,7 +1,7 @@
 /* global document, location, window */
 // node scripts/test-site.mjs [--capture] after npm run build && npm run site
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { loadSite, serveLocal } from './test-static-server.mjs';
@@ -20,6 +20,8 @@ const faults = new Set();
 const routes = ['/','/ar/','/download/','/ar/download/'];
 const anchors = new Set();
 const targets = [];
+const published = process.env.SITE_RELEASE && JSON.parse(readFileSync(process.env.SITE_RELEASE,'utf8'));
+const releaseRoot = 'https://github.com/fut0r/al-muslim/releases/download/';
 let runs=0;
 try {
   const page=await browser.newPage();
@@ -67,6 +69,16 @@ try {
         assert.equal(state.lang,lang);
         for (const weight of [400,500,600]) assert.ok(state.fonts.includes(String(weight)),id+' missing Plex '+weight);
         assert.equal(state.headings,1);
+        if (route.includes('download')) {
+          assert.ok(state.links.includes(releaseRoot+'v2.1.0/al-muslim-v2.1.0.apk'),id+' stable Android');
+          const links=state.links.filter(link=>link.startsWith(releaseRoot+'v3.'));
+          assert.equal(links.length,published ? 9 : 0,id+' preview download count');
+          for (const link of links) {
+            const asset=published.assets.find(item=>item.browser_download_url===link);
+            assert.ok(asset && !link.endsWith('.aab') && asset.size>0,id+' installer '+link);
+            assert.ok((await page.locator('.packages').allTextContents()).some(s=>s.includes(asset.digest.slice(7))),id+' digest');
+          }
+        }
         if(!route.includes('download')) {
           assert.equal(state.previews.length,2,id+' device screenshots');
           for(const path of state.previews) {

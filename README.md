@@ -12,7 +12,7 @@
 
 Choose a city, see the next prayer, and return to the exact ayah you left open. Al-Muslim works in Arabic and English with local prayer calculations, a searchable Quran and a private journal. No sign-up, advertising or usage analytics.
 
-**3.0.0-rc.1 is a release candidate for review.** The new Home banner brings your city, both dates and the countdown to the next prayer together. Stable distribution awaits [content clearance, signing, device tests and owner approval](docs/remaining.md). The [published web app](https://almuslim.arabdev.site/app/) may be an earlier version.
+**3.0.0-rc.1 is a release candidate for review.** The new Home banner brings your city, both dates and the countdown to the next prayer together. Stable distribution awaits [content clearance, signing, device tests and owner approval](docs/remaining.md). Try the [web app](https://almuslim.arabdev.site/app/) without an installer.
 
 ![Next prayer, daily times and shortcuts in the Windows application](screenshots/desktop/windows-home.png)
 
@@ -44,6 +44,10 @@ The narrow previews above are browser captures. Desktop images come from the Ele
 - View the Hijri and Gregorian calendars, export the timetable, find the Qiblah or open the Ramadan schedule. Moon-sighting dates are estimates.
 - Enable My day for manual entries and personal goals. A notification never marks a prayer complete.
 
+### [Android 15 emulator](https://github.com/fut0r/al-muslim/actions/runs/50461770738)
+
+<p><img width="31%" src="screenshots/android/home.png" alt="Home"> <img width="31%" src="screenshots/android/quran.png" alt="Al-Fatiha"> <img width="31%" src="screenshots/android/qiblah.png" alt="Qiblah"></p>
+
 ## Downloads
 
 Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the version and expand **Assets** to see the files available for that release. The table describes the 3.0 build targets. Unsigned review packages are for testing only.
@@ -57,7 +61,7 @@ Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the v
 | [Linux x64](https://almuslim.arabdev.site/download/#linux) | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
 | Web | [Open the web app](https://almuslim.arabdev.site/app/) and use **Install** in a supporting browser. |
 
-The local Windows x64 build has been tested in Electron. Its installer is unsigned. Android and F-Droid builds run in CI. Linux and macOS smoke tests run on their respective GitHub runners. Physical devices and signed distribution still require validation. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
+The local Windows x64 build has been tested in Electron. Its installer is unsigned. CI built Android and F-Droid packages and verified the APK and AAB against the original signing certificate. Linux and macOS smoke tests run on their respective GitHub runners. Physical devices and signed distribution still require validation. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
 
 Upgrading from 2.1.0? Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0-rc.1.md#when-upgrading).
 
