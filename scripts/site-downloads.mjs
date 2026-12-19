@@ -19,7 +19,7 @@ export function downloads(version,repo,t,icons,escape,releaseFile) {
       const asset = release?.assets.find(item=>item.name===name && item.state==='uploaded' &&
         item.size>0 && item.browser_download_url.toLowerCase()===url.toLowerCase() &&
         /^sha256:[0-9a-f]{64}$/.test(item.digest));
-      const format = '<bdi dir="ltr">'+label+'</bdi>';
+      const format = '<bdi dir="ltr">'+label+' · v'+escape(version)+'</bdi>';
       if (!asset) return '<li>'+format+'<span>'+escape(t.get.pending)+'</span></li>';
       return '<li><a href="'+url+'">'+icons.Download+escape(t.get.download)+' '+format+'</a>'+
         '<details><summary>'+escape(t.get.verify)+' · SHA-256</summary><code dir="ltr">'+asset.digest.slice(7)+'</code></details></li>';

@@ -2,20 +2,28 @@
   <p class="label">{{t.nav.install}}</p>
   <h1>{{t.get.title}}</h1>
   <p class="lead">{{t.get.intro}}</p>
-  <article class="split">
+  <div class="version-note">
+    <strong dir="ltr">v{{version}}</strong>
+    <p>{{t.get.warning}}</p>
+    <a href="{{repo}}/blob/main/release-notes/v{{version}}.md">{{t.get.changes}}</a>
+  </div>
+  <article class="split" id="web">
     <h2>{{t.get.app}}</h2>
     <div>
-      <p class="label">{{t.hero.eyebrow}} <bdi dir="ltr">v{{version}}</bdi></p>
+      <p class="label">{{t.get.website}}</p>
       <p>{{t.get.appBody}}</p>
       <a class="primary" href="{{app}}">{{icon.Globe}}{{t.hero.web}}</a>
     </div>
   </article>
-  <article class="split">
+  <article class="split" id="android">
     <h2>{{t.get.android}}</h2>
     <div>
       <p>{{t.get.androidBody}}</p>
       {{platform.android}}
-      <a class="text" href="{{repo}}/releases/tag/v2.1.0">{{t.get.notes}}{{icon.ExternalLink}}</a>
+      <div class="sources">
+        <a href="{{repo}}/releases/download/v2.1.0/al-muslim-v2.1.0.apk">{{icon.Download}}{{t.get.previous}} <bdi dir="ltr">2.1.0 · APK</bdi></a>
+        <a href="{{repo}}/releases/tag/v2.1.0">{{t.get.notes}}{{icon.ExternalLink}}</a>
+      </div>
       <details>
         <summary><bdi dir="ltr">v2.1.0 · APK · SHA-256</bdi></summary>
         <p>{{t.get.history}}</p>
@@ -25,15 +33,15 @@
       </details>
     </div>
   </article>
-  <article class="split">
+  <article class="split" id="windows">
     <h2>Windows</h2>
     <div><p>{{t.get.windowsBody}}</p>{{platform.windows}}</div>
   </article>
-  <article class="split">
+  <article class="split" id="mac">
     <h2>macOS</h2>
     <div><p>{{t.get.macBody}}</p>{{platform.mac}}</div>
   </article>
-  <article class="split">
+  <article class="split" id="linux">
     <h2>Linux</h2>
     <div><p>{{t.get.linuxBody}}</p>{{platform.linux}}</div>
   </article>

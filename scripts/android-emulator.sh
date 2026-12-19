@@ -3,19 +3,36 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 [[ "$1" == smoke || "$1" == upgrade ]]
-export ANDROID_SERIAL=emulator-5580
+export ANDROID_SERIAL=emulator-5554
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager "$image" emulator platform-tools
-echo no | avdmanager create avd --name al-muslim-test --package "$image" --device pixel_6
+echo no | avdmanager create avd --name al-muslim-test --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/al-muslim-test.avd"
 if ! command -v setfacl >/dev/null; then
   sudo apt-get update
   sudo apt-get install -y --no-install-recommends acl
 fi
 sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-emulator -avd al-muslim-test -port 5580 -no-window -no-snapshot -no-audio -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
-trap 'adb emu kill || true' EXIT
-timeout 180 adb wait-for-device
+df -h "$ANDROID_AVD_HOME"
+emulator -accel-check
+adb start-server
+emulator -avd al-muslim-test -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim \
+  -gpu swiftshader -no-metrics -memory 2048 -cores 2 -partition-size 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator_pid=$!
+cleanup() {
+  local status=$?
+  if ((status != 0)); then tail -n 100 "$RUNNER_TEMP/emulator.log"; fi
+  timeout 10 adb emu kill || true
+}
+trap cleanup EXIT
+for attempt in {1..90}; do
+  kill -0 "$emulator_pid" || exit 1
+  if [[ "$(adb get-state 2>/dev/null)" == device ]]; then break; fi
+  sleep 2
+done
+test "$(adb get-state)" = device
 timeout 300 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
@@ -40,5 +57,6 @@ else
   adb shell am start -W -n "$package/.MainActivity"
   sleep 8
   adb shell pidof "$package"
-  adb shell dumpsys package "$package" | grep -F "versionName=${RELEASE_TAG#v}"
+  package_info="$(adb shell dumpsys package "$package")"
+  grep -F "versionName=${RELEASE_TAG#v}" <<< "$package_info"
 fi

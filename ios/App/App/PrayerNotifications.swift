@@ -18,9 +18,14 @@ final class MuslimViewController: CAPBridgeViewController {
 final class PrayerNotificationsPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     let identifier = "PrayerNotificationsPlugin"
     let jsName = "PrayerNotifications"
-    let pluginMethods = ["status", "requestPermission", "schedule", "cancel", "test", "openSettings"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
-    }
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestPermission", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "test", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
+    ]
     private let center = UNUserNotificationCenter.current()
     private let prefix = "prayer."
     private var mutation: Task<Void, Never>?

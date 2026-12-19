@@ -5,7 +5,9 @@ import UIKit
 final class NativeExportsPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "NativeExportsPlugin"
     let jsName = "NativeExports"
-    let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)
+    ]
     private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AlMuslimExports", isDirectory: true)
 
     override func load() {

@@ -275,8 +275,8 @@ jobs:
           done
           (cd draft/release && sha256sum -- * > SHA256SUMS && sha256sum --check --strict SHA256SUMS)
           {
-            printf '%s\n' '> مراجعة داخلية فقط. حزم سطح المكتب دون توقيع توزيع معتمد. وُقّعت ملفات Android بمفتاح الإصدار الأصلي.' '>' \
-              '> Internal review only. Desktop packages have no trusted distribution signatures. Android packages use the original signing certificate.' ''
+            printf '%s\n' '> نسخة تجريبية للاختبار. حزم سطح المكتب دون توقيع توزيع معتمد. وُقّعت ملفات Android بمفتاح الإصدار الأصلي.' '>' \
+              '> Pre-release for testing. Desktop packages have no trusted distribution signatures. Android packages use the original signing certificate.' ''
             cat source/notes.md
             printf '\n\nBuild commit `%s`\n' "$GITHUB_SHA"
           } > draft/notes.md

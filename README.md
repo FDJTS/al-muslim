@@ -29,7 +29,12 @@ Choose a city, see the next prayer, and return to the exact ayah you left open. 
 
 [Reading widget](screenshots/desktop/windows-reading-widget.png) · [Audio widget](screenshots/desktop/windows-audio-widget.png) · [Prayer schedule](screenshots/web/prayers.webp) · [Calendar](screenshots/web/calendar.webp) · [Adhkar](screenshots/web/adhkar.webp) · [Website](screenshots/site/desktop-en.png)
 
-The narrow views are browser captures. Windows images are Electron renderer captures. Other operating systems need native captures before they appear here. Run `npm run review` after a build for a local gallery with language, theme and size filters in `screenshots/review/index.html`.
+| [macOS](https://github.com/fut0r/al-muslim/actions/runs/50459490463) | [Linux](https://github.com/fut0r/al-muslim/actions/runs/50460532444) |
+| --- | --- |
+| ![Home on macOS](screenshots/desktop/macos-home.png) | ![Home on Linux](screenshots/desktop/linux-home.png) |
+| [Dark mode](screenshots/desktop/macos-dark.png) · [Prayer widget](screenshots/desktop/macos-widget.png) | [Dark mode](screenshots/desktop/linux-dark.png) · [Prayer widget](screenshots/desktop/linux-widget.png) |
+
+The narrow previews above are browser captures. Desktop images come from the Electron app running on each system. Run `npm run review` after a build for a local gallery with language, theme and size filters in `screenshots/review/index.html`.
 
 ## Everyday controls
 
@@ -45,14 +50,14 @@ Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the v
 
 | Device | Which file to choose |
 | --- | --- |
-| Android | Signed `.apk` for direct installation. The `.aab` is for store submission. |
-| Windows x64 | `.exe` installer |
-| Mac with Apple Silicon | `arm64` disk image (`.dmg`) or archive (`.zip`) |
-| Mac with Intel | `x64` disk image (`.dmg`) or archive (`.zip`) |
-| Linux x64 | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
+| [Android](https://almuslim.arabdev.site/download/#android) | Signed `.apk` for direct installation. The `.aab` is for store submission. |
+| [Windows x64](https://almuslim.arabdev.site/download/#windows) | `.exe` installer |
+| [Mac with Apple Silicon](https://almuslim.arabdev.site/download/#mac) | `arm64` disk image (`.dmg`) or archive (`.zip`) |
+| [Mac with Intel](https://almuslim.arabdev.site/download/#mac) | `x64` disk image (`.dmg`) or archive (`.zip`) |
+| [Linux x64](https://almuslim.arabdev.site/download/#linux) | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
 | Web | [Open the web app](https://almuslim.arabdev.site/app/) and use **Install** in a supporting browser. |
 
-The local Windows x64 build has been tested in Electron. Its installer is unsigned. Android and F-Droid builds run in CI. Linux, macOS and iOS still need native verification. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
+The local Windows x64 build has been tested in Electron. Its installer is unsigned. Android and F-Droid builds run in CI. Linux and macOS smoke tests run on their respective GitHub runners. Physical devices and signed distribution still require validation. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
 
 Upgrading from 2.1.0? Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0-rc.1.md#when-upgrading).
 

@@ -65,6 +65,8 @@ const icon = Object.fromEntries(Object.entries({ArrowLeft,ArrowRight,Download, E
 // or empty controls. The platform labels refer to the capture environment.
 const screenshots = {
   ...Object.fromEntries(['home','mobile','quran','player','dark','qiblah','settings','trust','khatma','ramadan','adhkar','calendar','prayers','day','parchment','amoled'].map(name=>[name,`web/${name}`])),
+  macHome:'desktop/macos-home', macDark:'desktop/macos-dark', linuxHome:'desktop/linux-home',
+  androidHome:'android/home', androidQuran:'android/quran',
   winHome:'desktop/windows-home', winWidget:'desktop/windows-widget', winQuran:'desktop/windows-quran', winDark:'desktop/windows-dark',
   winAmoled:'desktop/windows-amoled',winPaper:'desktop/windows-parchment',winPlayer:'desktop/windows-player',winRead:'desktop/windows-reading-widget',winAudio:'desktop/windows-audio-widget',
 };
@@ -124,7 +126,7 @@ async function previews(t, lang, prefix) {
     </article>`;
   }).join('');
   const tabs = slides.map(([key])=>`<button type="button" aria-controls="slide-${key}">${escape(t.screens[key])}</button>`).join('');
-  const ordered=['quran','winWidget','winPlayer','khatma','dark','ramadan','qiblah','settings','trust','winQuran','winHome','winDark','winRead','winAudio','winAmoled','winPaper','home','mobile','player','adhkar','calendar','prayers','day','parchment','amoled'].map(k=>images[k]?.link).filter(Boolean);
+  const ordered=['winHome','macHome','linuxHome','androidHome','quran','winWidget','winPlayer','khatma','dark','ramadan','qiblah','settings','trust','winQuran','macDark','androidQuran','winDark','winRead','winAudio','winAmoled','winPaper','home','mobile','player','adhkar','calendar','prayers','day','parchment','amoled'].map(k=>images[k]?.link).filter(Boolean);
   const gallery = `<section class="wrap block gallery" id="screens" aria-label="${escape(t.screens.tour)}">
     <div class="tour-heading"><h2>${escape(t.screens.title)}</h2>
       <div class="controls" hidden>

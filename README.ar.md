@@ -29,7 +29,12 @@
 
 [أداة الورد](screenshots/desktop/windows-reading-widget.png) · [أداة التلاوة](screenshots/desktop/windows-audio-widget.png) · [المواقيت](screenshots/web/prayers-ar.webp) · [التقويم](screenshots/web/calendar-ar.webp) · [الأذكار](screenshots/web/adhkar-ar.webp) · [الموقع](screenshots/site/desktop-ar.png)
 
-الصور الضيقة من المتصفح بعرض هاتف. صور Windows من تطبيق Electron. ننتظر التقاط صور من الأنظمة الأخرى على بيئاتها الفعلية. يُنشئ الأمر `npm run review` بعد البناء معرضًا محليًا في `screenshots/review/index.html` مع مرشحات اللغة والسمة والمقاس.
+| [ماك](https://github.com/fut0r/al-muslim/actions/runs/50459490463) | [لينكس](https://github.com/fut0r/al-muslim/actions/runs/50460532444) |
+| --- | --- |
+| ![الرئيسية على ماك](screenshots/desktop/macos-home-ar.png) | ![الرئيسية على لينكس](screenshots/desktop/linux-home-ar.png) |
+| [الوضع الداكن](screenshots/desktop/macos-dark.png) · [أداة الصلاة](screenshots/desktop/macos-widget.png) | [الوضع الداكن](screenshots/desktop/linux-dark.png) · [أداة الصلاة](screenshots/desktop/linux-widget.png) |
+
+صور الهاتف في الأعلى من متصفح بعرض هاتف. التُقطت صور سطح المكتب من تطبيق Electron على كل نظام. يُنشئ الأمر `npm run review` بعد البناء معرضًا محليًا في `screenshots/review/index.html` مع مرشحات اللغة والسمة والمقاس.
 
 ## الاستخدام اليومي
 
@@ -45,14 +50,14 @@
 
 | الجهاز | الملف المناسب |
 | --- | --- |
-| أندرويد | ملف `.apk` الموقّع للتثبيت المباشر. ملف `.aab` مخصّص للمتجر. |
-| ويندوز x64 | مثبّت `.exe` |
-| ماك بمعالج Apple Silicon | نسخة `arm64` بصيغة `.dmg` أو ملف مضغوط `.zip` |
-| ماك بمعالج Intel | نسخة `x64` بصيغة `.dmg` أو ملف مضغوط `.zip` |
-| لينكس x64 | ملف `.AppImage` للتشغيل المباشر أو حزمة `.deb` أو `.rpm` حسب توزيعتك |
+| [أندرويد](https://almuslim.arabdev.site/ar/download/#android) | ملف `.apk` الموقّع للتثبيت المباشر. ملف `.aab` مخصّص للمتجر. |
+| [ويندوز x64](https://almuslim.arabdev.site/ar/download/#windows) | مثبّت `.exe` |
+| [ماك بمعالج Apple Silicon](https://almuslim.arabdev.site/ar/download/#mac) | نسخة `arm64` بصيغة `.dmg` أو ملف مضغوط `.zip` |
+| [ماك بمعالج Intel](https://almuslim.arabdev.site/ar/download/#mac) | نسخة `x64` بصيغة `.dmg` أو ملف مضغوط `.zip` |
+| [لينكس x64](https://almuslim.arabdev.site/ar/download/#linux) | ملف `.AppImage` للتشغيل المباشر أو حزمة `.deb` أو `.rpm` حسب توزيعتك |
 | الويب | افتح [تطبيق الويب](https://almuslim.arabdev.site/app/) واختر «تثبيت» في متصفح يدعم ذلك. |
 
-اختبرنا تطبيق Electron محليًا على ويندوز x64 وبنينا مثبّتًا غير موقّع. يجري بناء Android وF-Droid في بيئة CI. ما زالت اختبارات Linux وmacOS وiOS مطلوبة على أنظمتها. راجع [حالة المنصات](docs/platform-support.md) و[دليل الهاتف](docs/native.md) و[دليل الكمبيوتر](docs/desktop.md).
+اختبرنا تطبيق Electron محليًا على ويندوز x64 وبنينا مثبّتًا غير موقّع. يجري بناء Android وF-Droid في بيئة CI. اجتاز التطبيق فحوص التشغيل على لينكس وماك في GitHub Actions. ما زالت اختبارات الأجهزة الفعلية وتوقيع التوزيع مطلوبة. راجع [حالة المنصات](docs/platform-support.md) و[دليل الهاتف](docs/native.md) و[دليل الكمبيوتر](docs/desktop.md).
 
 عند الترقية من 2.1.0 راجع صوت التنبيه والمنطقة الزمنية للمواقع التي أدخلتها يدويًا. [تفاصيل الترقية](release-notes/v3.0.0-rc.1.md#عند-الترقية).
 

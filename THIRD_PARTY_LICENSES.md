@@ -33,4 +33,4 @@ The generator covers npm metadata. Android Gradle dependencies, Apple frameworks
 
 ## Data and media
 
-[Data provenance](DATA_SOURCES.md) and [asset credits](ASSET_CREDITS.md) record separate terms. Full rights review of existing religious content and timing data remains open. In particular, confirm permission for both Al-Mukhtasar editions before redistribution. The GPL on application code does not resolve these questions.
+[Data provenance](DATA_SOURCES.md) and [asset credits](ASSET_CREDITS.md) record separate terms. Full rights review of existing religious content and timing data remains open. The owner confirmed distribution permission for both Al-Mukhtasar editions in this preview. See DATA_SOURCES.md before reusing them. The GPL on application code does not resolve these questions.

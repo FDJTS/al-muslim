@@ -198,6 +198,9 @@ details p { padding-block-end: 1.2rem }
 #faq { border-block-start: 1px solid var(--line) }
 #get .actions { margin-top: 1.5rem }
 .download .lead { max-width: 50ch }
+.version-note { border-inline-start: 3px solid var(--accent); padding-inline: 1.25rem; margin-block: 2rem 3rem }
+.version-note p { max-width: 70ch; margin-block: .3rem; font-size: 1rem }
+.version-note a { font-size: 1rem; font-weight: 500 }
 .download .split { padding-block: 2.5rem; border-top: 1px solid var(--line) }
 .download .split:last-child { padding-block-end: 0; align-items: start }
 .download article a, .download details { margin-top: 1.25rem }

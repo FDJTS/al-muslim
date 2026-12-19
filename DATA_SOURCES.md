@@ -1,6 +1,6 @@
 # Data sources and integrity
 
-This is a record of the material used by the local release candidate. Public distribution still depends on the content review below. A matching checksum demonstrates consistency with a reference copy. It cannot establish permission to republish or the correctness of a religious interpretation.
+This records the sources used by the 3.0 release candidate. Check the terms for each source before reusing its content. A matching checksum demonstrates consistency with a reference copy. It cannot establish permission to republish or the correctness of a religious interpretation.
 
 ## Quran
 
@@ -22,7 +22,7 @@ Run `node scripts/build-quran-divisions.mjs` or pass a local copy of the XML as 
 
 Al-Mukhtasar in Interpreting the Noble Quran is published by the [Tafsir Center for Quranic Studies](https://tafsir.net/). The app retains the [publisher attribution and source chain](public/data/tafsir/NOTICE.txt). The export comes from [spa5k/tafsir_api v1.2.3](https://github.com/spa5k/tafsir_api/tree/v1.2.3) via jsDelivr. The source editions are `ar-tafsir-al-mukhtasar` and `en-tafsir-al-mukhtasar`.
 
-**Blocked for public redistribution.** The QUL records for the [Arabic edition, 251](https://qul.tarteel.ai/resources/tafsir/251) and [English edition, 266](https://qul.tarteel.ai/resources/tafsir/266) both indicate an unconfirmed licence. Obtain a grant covering both editions and preserve its terms. The API repository's MIT statement alone is insufficient evidence for the texts.
+**Distribution of this preview.** On 19 December 2026 the project owner confirmed permission to distribute the Arabic and English editions with the 3.0 release candidate and website. This is an owner confirmation, not a separate licence for downstream reuse. The QUL records for the [Arabic edition, 251](https://qul.tarteel.ai/resources/tafsir/251) and [English edition, 266](https://qul.tarteel.ai/resources/tafsir/266) both indicate an unconfirmed licence. Keep the original grant and its terms with the release records. The API repository's MIT statement alone is insufficient evidence for the texts.
 
 - `npm run data:tafsir` aligns each entry to its ayah. The English export leaves 2:3, 4:98, 14:49, 37:165 and 42:49 without a separate note. These positions remain empty.
 - Hash Arabic then English, in surah and ayah order. Append a NUL after each UTF-8 string, including every empty entry. The SHA-256 is `4ed3ea1a7dcbe7d4e257995bd1de67af3ccb42f6d1447fa64587afd78d73d989`.

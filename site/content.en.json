@@ -85,7 +85,12 @@
     "pause": "Pause slideshow",
     "tour": "Screenshot carousel",
     "appearance": "Appearance",
-    "appearanceBody": "Choose light, dark, parchment or pure black, or let Al-Muslim follow your device."
+    "appearanceBody": "Choose light, dark, parchment or pure black, or let Al-Muslim follow your device.",
+    "macHome": "Home on macOS",
+    "macDark": "Dark mode on macOS",
+    "linuxHome": "Home on Linux",
+    "androidHome": "Home on the Android emulator",
+    "androidQuran": "Quran on the Android emulator"
   },
   "privacy": {
     "label": "Your data",
@@ -111,7 +116,7 @@
   },
   "get": {
     "title": "Choose your edition",
-    "intro": "Open the web app or choose your platform. Direct downloads appear when the files are published on GitHub.",
+    "intro": "Choose your platform and check the version before downloading. Back up your data before trying 3.0.",
     "link": "Installation guide",
     "app": "Web and PWA",
     "appBody": "Open the app in a recent browser and let the first download finish. Choose Install app or Add to Home Screen in the browser menu, if available.",
@@ -120,7 +125,7 @@
     "ios": "iPhone and iPad",
     "iosBody": "Open the web app in Safari, select Share, then Add to Home Screen. A native iOS app has not been released.",
     "releases": "GitHub Releases",
-    "notes": "Previous Android release notes",
+    "notes": "2.1.0 release notes",
     "changes": "What’s new in Al-Muslim 3.0?",
     "changesBody": "See your next prayer, date and city together in a scene that changes through the day. Choose your home sections, plan a khatma, repeat ayahs while memorising and search across the app.",
     "review": "Check the version and release notes before installing. Back up your data first. Use your store or package manager to update a copy it installed.",
@@ -135,7 +140,10 @@
     "download": "Download",
     "windowsBody": "Installer for 64-bit x64 Windows PCs.",
     "macBody": "Choose Apple silicon for M-series Macs or Intel for older Macs.",
-    "linuxBody": "Allow execution to run the AppImage, or choose DEB for Debian and Ubuntu or RPM for Fedora."
+    "linuxBody": "Allow execution to run the AppImage, or choose DEB for Debian and Ubuntu or RPM for Fedora.",
+    "warning": "This preview is for testing. Desktop builds lack trusted distribution signatures and may be blocked by your operating system. The web app needs no installer.",
+    "previous": "Download stable",
+    "website": "Try in your browser"
   },
   "footer": {
     "by": "Created by",
