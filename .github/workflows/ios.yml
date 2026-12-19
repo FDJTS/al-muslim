@@ -34,6 +34,45 @@ jobs:
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO clean build
           ditto -c -k --keepParent "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/App.app" simulator.zip
+      - name: Launch the packaged app on a hosted iPhone simulator
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          app="$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/App.app"
+          bundle=io.github.fut0r.almuslim
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = 3000099
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 3.0.0
+          runtime="$(xcrun simctl list runtimes available --json | node -e '
+            const rows = JSON.parse(require("node:fs").readFileSync(0, "utf8")).runtimes;
+            const ios = rows.filter(r => r.identifier.includes(".iOS-") && r.isAvailable);
+            ios.sort((a,b) => b.version.localeCompare(a.version,"en",{numeric:true}));
+            console.log(ios[0].identifier);')"
+          device="$(xcrun simctl create AlMuslimQA com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")"
+          trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          mkdir screens
+          for mode in light dark; do
+            xcrun simctl ui "$device" appearance "$mode"
+            launch="$(xcrun simctl launch "$device" "$bundle")"
+            pid="${launch##*: }"
+            [[ "$pid" =~ ^[0-9]+$ ]]
+            sleep 12
+            xcrun simctl spawn "$device" launchctl list | awk -v pid="$pid" -v pkg="$bundle" \
+              '$1 == pid && index($3,pkg) {found=1} END {exit !found}'
+            xcrun simctl io "$device" screenshot "screens/ios-$mode.png"
+            file "screens/ios-$mode.png" | grep -q 'PNG image data'
+            xcrun simctl terminate "$device" "$bundle"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-simulator-screenshots
+          path: screens/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-simulator-unsigned

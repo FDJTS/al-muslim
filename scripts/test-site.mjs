@@ -70,9 +70,9 @@ try {
         for (const weight of [400,500,600]) assert.ok(state.fonts.includes(String(weight)),id+' missing Plex '+weight);
         assert.equal(state.headings,1);
         if (route.includes('download')) {
-          assert.ok(state.links.includes(releaseRoot+'v2.1.0/al-muslim-v2.1.0.apk'),id+' stable Android');
+          assert.ok(state.links.includes(releaseRoot+'v2.1.0/al-muslim-v2.1.0.apk'),id+' previous Android');
           const links=state.links.filter(link=>link.startsWith(releaseRoot+'v3.'));
-          assert.equal(links.length,published ? 9 : 0,id+' preview download count');
+          assert.equal(links.length,published ? 9 : 0,id+' current download count');
           for (const link of links) {
             const asset=published.assets.find(item=>item.browser_download_url===link);
             assert.ok(asset && !link.endsWith('.aab') && asset.size>0,id+' installer '+link);

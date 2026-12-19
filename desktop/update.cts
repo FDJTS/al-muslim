@@ -1,5 +1,7 @@
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
-import { createWriteStream, createReadStream } from 'node:fs';
+import { constants, createWriteStream, createReadStream } from 'node:fs';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 
@@ -8,6 +10,13 @@ const stable = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
 const maxSize = 512 * 1024 * 1024;
 const timeout = 30_000;
 const redirects = new Set(['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com']);
+
+export function updateChannel(build: {
+  platform: string; packaged: boolean; hasKey: boolean; store: boolean; appImage: boolean;
+}) {
+  if (build.store || (build.platform === 'linux' && !build.appImage)) return 'managed';
+  return build.packaged && build.hasKey ? 'ready' : 'unconfigured';
+}
 
 export function newer(release: string, current: string) {
   const [version = '', pre] = current.split('-');
@@ -100,13 +109,17 @@ export async function findUpdate(current: string, key: KeyObject): Promise<Updat
   const version = release.tag_name.slice(1);
   if (!newer(version, current)) return null;
   const file = installer(version, process.platform, process.arch);
-  const size = release.assets?.find((item: { name: string }) => item.name === file)?.size;
+  const matches = Array.isArray(release.assets) ?
+    release.assets.filter((item: { name: string }) => item?.name === file) : [];
+  if (matches.length !== 1 || matches[0].state !== 'uploaded') throw new Error('Missing or ambiguous installer');
+  const { size, digest: githubDigest } = matches[0];
   if (!Number.isSafeInteger(size) || size <= 0 || size > maxSize) throw new Error('Invalid release size');
   const url = new URL('https://github.com/' + project + '/releases/download/v' + version + '/' + file);
   const [checksum, signature] = await Promise.all(['.sha256', '.sig'].map(async suffix =>
     limited(await asset(new URL(url.href + suffix), signal), 1024)));
   const digest = checksum?.slice(0, 64) ?? '';
-  if (checksum !== digest + '  ' + file || !authentic(file, digest, signature ?? '', key)) {
+  if (checksum !== digest + '  ' + file || (githubDigest != null && githubDigest !== 'sha256:' + digest) ||
+      !authentic(file, digest, signature ?? '', key)) {
     throw new Error('Invalid release signature');
   }
   return { version, file, url, size, digest };
@@ -126,4 +139,16 @@ export async function downloadUpdate(update: Update, path: string) {
   });
   await pipeline(response.body, limit, createWriteStream(path, { flags: 'wx', mode: 0o600 }));
   if (bytes !== update.size || await digestFile(path) !== update.digest) throw new Error('Corrupt download');
+}
+
+export async function saveVerifiedUpdate(update: Update, destination: string, tempRoot: string) {
+  if (extname(destination) !== extname(update.file)) throw new Error('Wrong installer extension');
+  const directory = await mkdtemp(join(tempRoot, 'al-muslim-update-'));
+  try {
+    const path = join(directory, 'package');
+    await downloadUpdate(update, path);
+    await copyFile(path, destination, constants.COPYFILE_EXCL);
+  } finally {
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
 }

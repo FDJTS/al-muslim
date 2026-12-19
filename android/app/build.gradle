@@ -9,8 +9,8 @@ android {
         applicationId "io.github.fut0r.almuslim"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Keep the historical application ID and signing key. Reserve 3000099 for 3.0.0.
-        versionCode 3000001
+        // Higher than 2.1.0 (20100) and the public 3.0.0-rc.1 (3000001).
+        versionCode 3000099
         versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

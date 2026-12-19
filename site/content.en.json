@@ -110,7 +110,7 @@
     "alerts": "Will I get reminders with the browser closed?",
     "alertsBody": "Web reminders depend on the browser staying active. On Android, check notification permissions and battery settings. A powered-off device cannot sound a reminder.",
     "widget": "Can I see the prayer time outside the app?",
-    "widgetBody": "Look for Al-Muslim in the Android home screen widget picker. The desktop candidate includes small windows for prayer, reading and audio. The web app does not install system widgets.",
+    "widgetBody": "Look for Al-Muslim in the Android home screen widget picker. The desktop app includes small windows for prayer, reading and audio. The web app does not install system widgets.",
     "city": "Why do my times differ from the mosque?",
     "cityBody": "Check your city, time zone, calculation method and Asr setting. Congregational prayer and the Friday sermon follow the mosque’s schedule."
   },
@@ -141,8 +141,8 @@
     "windowsBody": "Installer for 64-bit x64 Windows PCs.",
     "macBody": "Choose Apple silicon for M-series Macs or Intel for older Macs.",
     "linuxBody": "Allow execution to run the AppImage, or choose DEB for Debian and Ubuntu or RPM for Fedora.",
-    "warning": "This preview is for testing. Desktop builds lack trusted distribution signatures and may be blocked by your operating system. The web app needs no installer.",
-    "previous": "Download stable",
+    "warning": "Download only from this project and check the file checksum before installing. If you use a store or package manager, update through it.",
+    "previous": "Download previous version",
     "website": "Try in your browser"
   },
   "footer": {

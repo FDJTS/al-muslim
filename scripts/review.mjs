@@ -6,6 +6,7 @@ import { preview } from 'vite';
 import sharp from 'sharp';
 import { createRequire } from 'node:module';
 
+const {version} = JSON.parse(await readFile('package.json', 'utf8'));
 const baseline = process.argv[2];
 const dir = baseline ? 'test-results/candidate' : 'screenshots/review';
 const regression = [];
@@ -197,7 +198,7 @@ try {
   const menu = (values) => values.map((v) => '<option>' + v + '</option>').join('');
   const gallery = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>المسلم · مراجعة الشاشات</title><style>body{margin:auto;max-width:1480px;padding:16px;background:#f5f6f3;color:#17241e;font:16px/1.6 system-ui}header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:22px}select{padding:8px;border-radius:7px;border:1px solid #bac6be}main{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--size)),1fr))}a{color:#205747}img{display:block;border-radius:8px;width:100%;height:auto;max-width:var(--max)}figure{margin:0}figcaption{padding-block:6px}</style>
- <header><h1>المسلم · 3.0.0-rc.1</h1><select aria-label="اللغة">${menu(locales)}</select><select aria-label="السمة">${menu(themes)}</select><select aria-label="عرض النافذة">${menu(sizes.map((s) => s.width))}</select><select aria-label="الشاشة"><option value="">كل الشاشات</option>${menu(names)}</select></header>
+ <header><h1>المسلم · ${version}</h1><select aria-label="اللغة">${menu(locales)}</select><select aria-label="السمة">${menu(themes)}</select><select aria-label="عرض النافذة">${menu(sizes.map((s) => s.width))}</select><select aria-label="الشاشة"><option value="">كل الشاشات</option>${menu(names)}</select></header>
  <p>لقطات ويب فعلية في Chromium. اختر السمة واللغة وعرض الشاشة ثم افتح الصورة لحجمها الأصلي. عرض الهاتف محاكاة لمقاس المتصفح. تسجيل الختمة والمشغّل ولقطات Windows في المجلدات المجاورة.</p>
  <main></main><script>const names=${JSON.stringify(names)};const draw=()=>{const [lang,theme,width,screen]=[...document.querySelectorAll('select')].map(e=>e.value);const main=document.querySelector('main');main.style.setProperty('--size',width==='390'?'260px':'540px');main.style.setProperty('--max',width+'px');main.innerHTML=names.filter(n=>!screen||screen===n).map(n=>{const file=[lang,theme,width,n].join('-')+'.webp';return '<figure><a href="'+file+'"><img loading="lazy" alt="'+n+'" src="'+file+'"><figcaption>'+n+'</figcaption></a></figure>'}).join('')};draw();document.onchange=draw;</script></html>`;
   await writeFile(dir + '/index.html', gallery);

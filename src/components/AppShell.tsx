@@ -92,7 +92,7 @@ export function AppShell() {
             className={styles.search}
             onClick={() => setPopup('search')}
             title={t('common.search')}
-            aria-label={t('common.search')}
+            aria-label={railCollapsed ? t('common.search') : undefined}
             aria-keyshortcuts="Control+k Meta+k"
           >
             <Search />

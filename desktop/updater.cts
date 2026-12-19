@@ -1,8 +1,7 @@
 import { app, dialog, type BrowserWindow } from 'electron';
-import { constants, readFileSync } from 'node:fs';
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { downloadUpdate, findUpdate, publicKey, type Update } from './update.cjs';
+import { findUpdate, publicKey, saveVerifiedUpdate, updateChannel, type Update } from './update.cjs';
 import type { DesktopState, UpdateState } from './contracts.cjs';
 
 function configuredKey() {
@@ -13,9 +12,10 @@ function configuredKey() {
 
 export class Updater {
   private readonly key = configuredKey();
-  readonly updates: DesktopState['updates'] =
-    process.mas || process.windowsStore || (process.platform === 'linux' && !process.env.APPIMAGE) ?
-      'managed' : !app.isPackaged || !this.key ? 'unconfigured' : 'ready';
+  readonly updates: DesktopState['updates'] = updateChannel({
+    platform: process.platform, packaged: app.isPackaged, hasKey: !!this.key,
+    store: !!(process.mas || process.windowsStore), appImage: !!process.env.APPIMAGE,
+  });
   private update?: Update;
   private status: UpdateState = 'idle';
   private lastCheck = 0;
@@ -48,23 +48,16 @@ export class Updater {
     const update = this.update;
     this.status = 'downloading';
     this.changed();
-    let directory: string | undefined;
     try {
       const { filePath, canceled } = await dialog.showSaveDialog(this.owner, {
         defaultPath: join(app.getPath('downloads'), update.file),
         filters: [{ name: 'Al-Muslim', extensions: [extname(update.file).slice(1)] }],
       });
       if (canceled) { this.status = 'available'; return; }
-      if (!filePath || extname(filePath) !== extname(update.file)) throw new Error('Wrong installer extension');
-      directory = await mkdtemp(join(app.getPath('temp'), 'al-muslim-update-'));
-      const path = join(directory, 'package');
-      await downloadUpdate(update, path);
-      await copyFile(path, filePath, constants.COPYFILE_EXCL);
+      if (!filePath) throw new Error('Missing installer destination');
+      await saveVerifiedUpdate(update, filePath, app.getPath('temp'));
       this.status = 'saved';
     } catch { this.status = 'failed'; }
-    finally {
-      if (directory) await rm(directory, { recursive: true, force: true }).catch(() => {});
-      this.changed();
-    }
+    finally { this.changed(); }
   }
 }

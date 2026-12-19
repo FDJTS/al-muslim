@@ -1,12 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  authentic, downloadUpdate, findUpdate, installer, newer, publicKey, statement, trustedAsset,
+  authentic, findUpdate, installer, newer, publicKey, saveVerifiedUpdate, statement, trustedAsset, updateChannel,
 } from '../update.cjs';
+
+test('stores and package managers retain control even if a verification key is present', () => {
+  const direct = { platform: 'linux', packaged: true, hasKey: true, store: false, appImage: false };
+  assert.equal(updateChannel(direct), 'managed');
+  assert.equal(updateChannel({ ...direct, appImage: true }), 'ready');
+  for (const platform of ['win32', 'darwin']) {
+    const build = { ...direct, platform };
+    assert.equal(updateChannel({ ...build, store: true }), 'managed');
+    assert.equal(updateChannel({ ...build, hasKey: false }), 'unconfigured');
+    assert.equal(updateChannel({ ...build, packaged: false }), 'unconfigured');
+    assert.equal(updateChannel(build), 'ready');
+  }
+});
 
 test('only a strictly newer stable release is eligible, including moving from RC to stable', () => {
   assert.ok(newer('3.0.0', '3.0.0-rc.1'));
@@ -70,6 +83,12 @@ test('release protocol validates metadata, streamed file size and the saved dige
   let checksum = digest;
   const api = 'https://api.github.com/repos/fut0r/al-muslim/releases/latest';
   const expectedURL = 'https://github.com/fut0r/al-muslim/releases/download/v3.0.1/' + file;
+  const asset = {
+    name: file, size: bytes.length, state: 'uploaded', digest: 'sha256:' + digest,
+    browser_download_url: 'https://invalid.example/asset',
+  };
+  let assets = [asset];
+  let redirect = false;
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async (input, options) => {
@@ -79,25 +98,43 @@ test('release protocol validates metadata, streamed file size and the saved dige
       assert.equal(options?.redirect, 'error');
       return Response.json({
         tag_name: 'v3.0.1', draft: false, prerelease: false,
-        assets: [{ name: file, size: bytes.length, browser_download_url: 'https://invalid.example/asset' }],
+        assets,
       });
     }
     assert.equal(options?.redirect, 'manual');
     if (request === expectedURL + '.sha256') return new Response(checksum + '  ' + file);
     if (request === expectedURL + '.sig') return new Response(signature);
     assert.equal(request, expectedURL);
+    if (redirect) return Response.redirect('https://example.org/untrusted');
     return new Response(payload);
   };
   const update = await findUpdate('3.0.0', pair.publicKey);
   assert.ok(update);
-  await downloadUpdate(update, join(dir, 'complete'));
-  assert.deepEqual(await readFile(join(dir, 'complete')), bytes);
+  const destination = join(dir, file);
+  const save = () => saveVerifiedUpdate(update, destination, dir);
+  await assert.rejects(saveVerifiedUpdate(update, destination + '.txt', dir), /extension/);
+  await save();
+  await assert.rejects(save(), { code: 'EEXIST' });
+  assert.deepEqual(await readFile(destination), bytes);
+  assert.deepEqual(await readdir(dir), [file]);
+  await rm(destination);
+  redirect = true;
+  await assert.rejects(save(), /asset unavailable/);
+  redirect = false;
   payload = Buffer.alloc(bytes.length);
-  await assert.rejects(downloadUpdate(update, join(dir, 'changed')));
+  await assert.rejects(save(), /Corrupt download/);
   payload = bytes.subarray(0, 5);
-  await assert.rejects(downloadUpdate(update, join(dir, 'short')));
+  await assert.rejects(save(), /Corrupt download/);
   payload = Buffer.alloc(bytes.length + 1);
-  await assert.rejects(downloadUpdate(update, join(dir, 'oversize')));
+  await assert.rejects(save(), /Unexpected content length/);
+  assert.deepEqual(await readdir(dir), []);
+  assets = [asset, asset];
+  await assert.rejects(findUpdate('3.0.0', pair.publicKey), /ambiguous/);
+  assets = [{ ...asset, state: 'starter' }];
+  await assert.rejects(findUpdate('3.0.0', pair.publicKey), /Missing/);
+  assets = [{ ...asset, digest: 'sha256:' + '0'.repeat(64) }];
+  await assert.rejects(findUpdate('3.0.0', pair.publicKey), /signature/);
+  assets = [asset];
   checksum = '0'.repeat(64);
   await assert.rejects(findUpdate('3.0.0', pair.publicKey));
 });

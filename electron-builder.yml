@@ -28,6 +28,8 @@ files:
 artifactName: Al-Muslim-${version}-${os}-${arch}.${ext}
 win:
   icon: brand/desktop/icon.ico
+  signtoolOptions:
+    signingHashAlgorithms: [sha256]
   target:
     - target: nsis
       arch: [x64]

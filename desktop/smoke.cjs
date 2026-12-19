@@ -17,6 +17,7 @@ app.setPath('sessionData', profile);
 const platform = { win32: 'windows', linux: 'linux', darwin: 'macos' }[process.platform];
 const output = path.join(__dirname, '..', 'screenshots', 'desktop');
 const capture = process.env.DESKTOP_CAPTURE === '1';
+const profilePower = process.env.DESKTOP_POWER_PROFILE === '1';
 const errors = [];
 const requests = new Set();
 
@@ -62,14 +63,18 @@ async function checkWidget(window) {
 
 async function metrics(stage) {
   app.getAppMetrics();
-  await delay(1500);
-  const samples = app.getAppMetrics();
-  const sum = mapper => samples.reduce((total, proc) => total + mapper(proc), 0);
-  console.log(JSON.stringify({
-    stage, processes: samples.length, windows: BrowserWindow.getAllWindows().length, onBattery: powerMonitor.onBatteryPower,
-    workingSetMiB: Math.round(sum(proc => proc.memory.workingSetSize) / 1024),
-    cpuPercent: +sum(proc => proc.cpu.percentCPUUsage).toFixed(2),
-  }));
+  const start = Date.now();
+  for (let n = 0; n < (profilePower ? 10 : 1); n++) {
+    await delay(profilePower ? 2000 : 1500);
+    const samples = app.getAppMetrics();
+    const sum = mapper => samples.reduce((total, proc) => total + mapper(proc), 0);
+    console.log(JSON.stringify({
+      stage, start, at: Date.now(), processes: samples.length, windows: BrowserWindow.getAllWindows().length,
+      onBattery: powerMonitor.onBatteryPower,
+      workingSetMiB: Math.round(sum(proc => proc.memory.workingSetSize) / 1024),
+      cpuPercent: +sum(proc => proc.cpu.percentCPUUsage).toFixed(2),
+    }));
+  }
 }
 
 async function alertTest(main) {
@@ -77,7 +82,8 @@ async function alertTest(main) {
   main.webContents.setAudioMuted(true);
   await run(main, `(async () => {
     const rate = 16000;
-    const bytes = new ArrayBuffer(44 + rate * 4 * 2);
+    const frames = rate * ${profilePower ? 25 : 4};
+    const bytes = new ArrayBuffer(44 + frames * 2);
     const wav = new DataView(bytes);
     const ascii = (offset, text) => [...text].forEach((c, i) => wav.setUint8(offset + i, c.charCodeAt(0)));
     ascii(0, 'RIFF'); wav.setUint32(4, bytes.byteLength - 8, true); ascii(8, 'WAVEfmt ');
@@ -85,7 +91,7 @@ async function alertTest(main) {
     wav.setUint32(24, rate, true); wav.setUint32(28, rate * 2, true);
     wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
     ascii(36, 'data'); wav.setUint32(40, bytes.byteLength - 44, true);
-    for (let i = 0; i < rate * 4; ++i) wav.setInt16(44 + i * 2, 500 * Math.sin(i * 2 * Math.PI * 440 / rate), true);
+    for (let i = 0; i < frames; ++i) wav.setInt16(44 + i * 2, 500 * Math.sin(i * 2 * Math.PI * 440 / rate), true);
     const cache = await caches.open('al-muslim-local-audio');
     await cache.put('https://almuslim.localhost/user-sound', new Response(bytes, {headers: {'Content-Type': 'audio/wav'}}));
     await window.alMuslimDesktop.test({
@@ -293,7 +299,7 @@ app.whenReady().then(() => {
   session.defaultSession.webRequest.onCompleted(observe);
   session.defaultSession.webRequest.onErrorOccurred(observe);
 });
-const timeout = setTimeout(() => { console.error('Smoke timeout'); app.exit(1); }, 135_000);
+const timeout = setTimeout(() => { console.error('Smoke timeout'); app.exit(1); }, profilePower ? 275_000 : 135_000);
 app.once('browser-window-created', (_event, window) => {
   window.webContents.once('did-finish-load', async () => {
     try {

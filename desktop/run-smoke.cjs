@@ -8,7 +8,7 @@ const root = fs.realpathSync(os.tmpdir());
 const profile = fs.mkdtempSync(path.join(root, 'al-muslim-smoke-'));
 try {
   const result = spawnSync(require('electron'), [path.join(__dirname, 'smoke.cjs'), profile], {
-    stdio: 'inherit', windowsHide: true, timeout: 150_000,
+    stdio: 'inherit', windowsHide: true, timeout: process.env.DESKTOP_POWER_PROFILE === '1' ? 290_000 : 150_000,
   });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;

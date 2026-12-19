@@ -7,7 +7,7 @@ on:
       sign:
         type: boolean
         default: false
-        description: Sign installers from a reviewed version tag
+        description: Sign installers from the reviewed release branch or version tag
 
 permissions:
   contents: read
@@ -17,7 +17,13 @@ jobs:
     name: Desktop / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     environment: ${{ inputs.sign && 'desktop-signing' || 'desktop-test' }}
-    if: ${{ !inputs.sign || startsWith(github.ref, 'refs/tags/v') }}
+    permissions:
+      contents: read
+      id-token: write
+    if: >-
+      !inputs.sign || (github.event_name == 'workflow_dispatch' && github.repository == 'fut0r/al-muslim' &&
+      github.actor == 'fut0r' && github.triggering_actor == 'fut0r' &&
+      (github.ref == 'refs/heads/release/3.0.0' || startsWith(github.ref, 'refs/tags/v')))
     strategy:
       fail-fast: false
       matrix:
@@ -32,11 +38,12 @@ jobs:
         with:
           node-version: 24.20.0
           package-manager-cache: false
-      - name: Verify tag and update verification key
+      - name: Verify reviewed revision and update verification key
         if: inputs.sign
         shell: bash
         run: |
-          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+          version="$(node -p 'require("./package.json").version')"
+          [[ "$GITHUB_REF" == "refs/heads/release/$version" || "$GITHUB_REF" == "refs/tags/v$version" ]]
           test -n "$DESKTOP_UPDATE_PUBLIC_KEY"
       - run: npm ci
       - run: node scripts/build-notices.mjs --check
@@ -91,14 +98,28 @@ jobs:
       - name: Package unsigned candidates or Linux packages
         if: ${{ !inputs.sign || runner.os == 'Linux' }}
         run: node node_modules/electron-builder/cli.js --config electron-builder.yml --publish never
-      - name: Authenticode signing
-        if: inputs.sign && runner.os == 'Windows'
+      - name: Microsoft Artifact Signing login using federated identity
+        if: inputs.sign && runner.os == 'Windows' && vars.WINDOWS_SIGNING_PROVIDER == 'azure'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign Windows packages via Microsoft Artifact Signing
+        if: inputs.sign && runner.os == 'Windows' && vars.WINDOWS_SIGNING_PROVIDER == 'azure'
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: ./desktop/package-azure.ps1
+      - name: Authenticode signing with an exportable certificate
+        if: inputs.sign && runner.os == 'Windows' && (vars.WINDOWS_SIGNING_PROVIDER == 'pfx' || !vars.WINDOWS_SIGNING_PROVIDER)
         shell: bash
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
-          test -n "$WIN_CSC_LINK"
+          test -n "$WIN_CSC_LINK" && test -n "$WIN_CSC_KEY_PASSWORD" || exit 1
           node node_modules/electron-builder/cli.js --config electron-builder.yml --publish never -c.forceCodeSigning=true
       - name: Developer ID and notarization
         if: inputs.sign && runner.os == 'macOS'
@@ -109,8 +130,13 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          test -n "$CSC_LINK" && test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
-          node node_modules/electron-builder/cli.js --config electron-builder.yml --publish never -c.forceCodeSigning=true -c.mac.notarize=true
+          test -n "$CSC_LINK" && test -n "$CSC_KEY_PASSWORD" && test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
+          node node_modules/electron-builder/cli.js --config electron-builder.yml --publish never -c.forceCodeSigning=true -c.mac.notarize=true -c.dmg.sign=true
+          for image in desktop/artifacts/*.dmg; do
+            xcrun notarytool submit "$image" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait --output-format json | jq -e '.status == "Accepted"'
+            xcrun stapler staple "$image"
+          done
       - name: Generate detached update signatures
         if: inputs.sign
         env:
@@ -156,6 +182,15 @@ jobs:
             test "$(dpkg-deb --field desktop/artifacts/*.deb Architecture)" = amd64
             test "$(rpm -qp --qf '%{ARCH}' desktop/artifacts/*.rpm)" = x86_64
             file desktop/artifacts/*.AppImage | grep -F 'x86-64'
+            dpkg-deb --contents desktop/artifacts/*.deb > "$RUNNER_TEMP/deb-files"
+            rpm -qpl desktop/artifacts/*.rpm > "$RUNNER_TEMP/rpm-files"
+            for manifest in "$RUNNER_TEMP"/{deb,rpm}-files; do
+              grep -F '/resources/app.asar' "$manifest"
+              grep -E '/share/applications/[^/]+\.desktop$' "$manifest"
+            done
+            chmod +x desktop/artifacts/*.AppImage
+            desktop/artifacts/*.AppImage --appimage-extract 'resources/app.asar'
+            cmp squashfs-root/resources/app.asar desktop/artifacts/linux-unpacked/resources/app.asar
           elif [[ "$RUNNER_OS" == macOS ]]; then
             for archive in desktop/artifacts/*.zip; do unzip -tq "$archive"; done
             for image in desktop/artifacts/*.dmg; do hdiutil verify "$image"; done
@@ -163,6 +198,22 @@ jobs:
       - name: Verify bundled files and Electron fuses
         if: runner.os == 'Windows'
         run: node desktop/verify-windows.cjs
+      - name: Install, launch twice and uninstall the NSIS package
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        env:
+          SIGNED: ${{ inputs.sign }}
+        run: ./desktop/check-install.ps1
+      - name: Upgrade the published Windows RC and check saved preferences
+        if: ${{ runner.os == 'Windows' && !inputs.sign && github.ref == 'refs/heads/release/3.0.0' }}
+        timeout-minutes: 8
+        run: ./desktop/check-install.ps1 -Upgrade
+      - name: Check both macOS architectures and launch the host DMG copy
+        if: runner.os == 'macOS'
+        timeout-minutes: 8
+        env:
+          SIGNED: ${{ inputs.sign }}
+        run: bash desktop/check-mac.sh
       - name: Generate npm SBOM and SHA-256
         shell: bash
         run: |

@@ -49,14 +49,36 @@ if [[ "$1" == smoke ]]; then
     file "$file" | grep -q 'PNG image data'
   done
 else
-  adb install "$RUNNER_TEMP/v2.apk"
-  adb shell am start -W -n "$package/.MainActivity"
-  sleep 8
-  adb shell pidof "$package"
-  adb install -r "release/al-muslim-$RELEASE_TAG.apk"
-  adb shell am start -W -n "$package/.MainActivity"
-  sleep 8
-  adb shell pidof "$package"
-  package_info="$(adb shell dumpsys package "$package")"
-  grep -F "versionName=${RELEASE_TAG#v}" <<< "$package_info"
+  launch() {
+    adb shell am start -W -n "$package/.MainActivity"
+    sleep 8
+    adb shell pidof "$package"
+  }
+  # Check retained Android state without making either signed build debuggable.
+  state() {
+    local info
+    info="$(adb shell dumpsys package "$package" | tr -d '\r')"
+    grep -F "versionName=$1" <<< "$info" >/dev/null || return 1
+    grep -F 'android.permission.POST_NOTIFICATIONS: granted=true' <<< "$info" >/dev/null || return 1
+    grep -F 'firstInstallTime=' <<< "$info" || return 1
+    adb shell pm list packages -U "$package" | grep -F "package:$package uid:"
+  }
+  check_upgrade() {
+    local prior after
+    adb install "$1"
+    launch
+    adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
+    prior="$(state "$2")" || return 1
+    adb install -r "release/al-muslim-$RELEASE_TAG.apk"
+    launch
+    after="$(state "${RELEASE_TAG#v}")" || return 1
+    test -n "$prior" && test "$prior" = "$after" || return 1
+    echo "Verified $2 to $RELEASE_TAG, package UID, first installation time and notification permission retained."
+  }
+  check_upgrade "$RUNNER_TEMP/v2.apk" 2.1.0
+  if [[ "$RELEASE_TAG" == v3.0.0 ]]; then
+    # Reset only the disposable emulator between the two independent upgrade tests.
+    adb uninstall "$package"
+    check_upgrade "$RUNNER_TEMP/rc.apk" 3.0.0-rc.1
+  fi
 fi
