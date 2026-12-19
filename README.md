@@ -2,7 +2,7 @@
 
 # Al-Muslim · المسلم
 
-[العربية](README.ar.md) · [Website](https://almuslim.arabdev.site/) · [Published downloads](https://github.com/fut0r/al-muslim/releases) · [What’s new in 3.0](release-notes/v3.0.0-rc.1.md)
+[العربية](README.ar.md) · [Website](https://almuslim.arabdev.site/) · [Published downloads](https://github.com/fut0r/al-muslim/releases) · [What’s new in 3.0](release-notes/v3.0.0.md)
 
 [![GitHub Actions](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml/badge.svg)](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml)
 [![Published release](https://img.shields.io/github/v/release/fut0r/al-muslim)](https://github.com/fut0r/al-muslim/releases)
@@ -12,7 +12,7 @@
 
 Choose a city, see the next prayer, and return to the exact ayah you left open. Al-Muslim works in Arabic and English with local prayer calculations, a searchable Quran and a private journal. No sign-up, advertising or usage analytics.
 
-**3.0.0-rc.1 is a release candidate for review.** The new Home banner brings your city, both dates and the countdown to the next prayer together. Stable distribution awaits [content clearance, signing, device tests and owner approval](docs/remaining.md). Try the [web app](https://almuslim.arabdev.site/app/) without an installer.
+**3.0.0 is in preparation.** The published preview is [3.0.0-rc.1](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0-rc.1). Try the [web app](https://almuslim.arabdev.site/app/) without an installer. Stable publication requires [final checks and owner approval](docs/remaining.md).
 
 ![Next prayer, daily times and shortcuts in the Windows application](screenshots/desktop/windows-home.png)
 
@@ -61,9 +61,9 @@ Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the v
 | [Linux x64](https://almuslim.arabdev.site/download/#linux) | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
 | Web | [Open the web app](https://almuslim.arabdev.site/app/) and use **Install** in a supporting browser. |
 
-The local Windows x64 build has been tested in Electron. Its installer is unsigned. CI built Android and F-Droid packages and verified the APK and AAB against the original signing certificate. Linux and macOS smoke tests run on their respective GitHub runners. Physical devices and signed distribution still require validation. See the [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
+The preview APK and AAB use the original Android signing certificate. The preview desktop packages lack trusted distribution signatures. See the [3.0.0 verification report](docs/stable-3.0.0.md), [desktop signing guide in Arabic](docs/signing.ar.md), [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
 
-Upgrading from 2.1.0? Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0-rc.1.md#when-upgrading).
+Upgrading from 2.1.0 or the preview? Export a backup first. Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0.md#when-upgrading).
 
 ## Development
 
@@ -92,7 +92,7 @@ npm run desktop:test
 npm run desktop:smoke
 ```
 
-Run `npm run desktop` for Electron. For a real web migration, build tag 2.1.0 in an isolated checkout and run `npm run test:upgrade -- /path/to/old/dist`. See [QA](docs/qa-matrix.md) and [the release report in Arabic](docs/release-report.md).
+Run `npm run desktop` for Electron. For a real web migration, build tag 2.1.0 in an isolated checkout and run `npm run test:upgrade -- /path/to/old/dist`. See [QA](docs/qa-matrix.md), [prayer timetable comparisons](docs/prayer-validation.md) and the [preview report in Arabic](docs/release-report.md).
 
 ## Privacy and architecture
 

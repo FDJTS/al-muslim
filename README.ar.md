@@ -2,7 +2,7 @@
 
 # المسلم · Al-Muslim
 
-[English](README.md) · [الموقع](https://almuslim.arabdev.site/) · [التنزيلات المنشورة](https://github.com/fut0r/al-muslim/releases) · [ما الجديد في 3.0](release-notes/v3.0.0-rc.1.md)
+[English](README.md) · [الموقع](https://almuslim.arabdev.site/) · [التنزيلات المنشورة](https://github.com/fut0r/al-muslim/releases) · [ما الجديد في 3.0](release-notes/v3.0.0.md)
 
 [![GitHub Actions](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml/badge.svg)](https://github.com/fut0r/al-muslim/actions/workflows/ci.yml)
 [![Published release](https://img.shields.io/github/v/release/fut0r/al-muslim)](https://github.com/fut0r/al-muslim/releases)
@@ -12,7 +12,7 @@
 
 اختر مدينتك لمعرفة الصلاة القادمة، ثم ارجع إلى آخر آية توقفت عندها. يجمع «المسلم» بين المواقيت والمصحف والأذكار وسجل يومي اختياري. يعمل بالعربية والإنجليزية دون حساب أو إعلانات أو تتبع للاستخدام.
 
-**النسخة 3.0.0-rc.1 مرشّحة للمراجعة.** يجمع الشريط الجديد أعلى الرئيسية مدينتك والتاريخين الهجري والميلادي والوقت المتبقي للصلاة القادمة. يتطلب الإصدار المستقر [مراجعة الحقوق والتوقيع واختبارات الأجهزة وموافقة صاحب المشروع](docs/remaining.md). جرّب [تطبيق الويب](https://almuslim.arabdev.site/app/) دون تثبيت.
+**الإصدار 3.0.0 قيد التحضير.** النسخة التجريبية المنشورة هي [3.0.0-rc.1](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0-rc.1). جرّب [تطبيق الويب](https://almuslim.arabdev.site/app/) دون تثبيت. يتطلب نشر الإصدار المستقر [استكمال الفحوص وموافقة صاحب المشروع](docs/remaining.md).
 
 ![الرئيسية على ويندوز مع شريط الصلاة ومواقيت اليوم](screenshots/desktop/windows-home-ar.png)
 
@@ -61,9 +61,9 @@
 | [لينكس x64](https://almuslim.arabdev.site/ar/download/#linux) | ملف `.AppImage` للتشغيل المباشر أو حزمة `.deb` أو `.rpm` حسب توزيعتك |
 | الويب | افتح [تطبيق الويب](https://almuslim.arabdev.site/app/) واختر «تثبيت» في متصفح يدعم ذلك. |
 
-اختبرنا تطبيق Electron محليًا على ويندوز x64 وبنينا مثبّتًا غير موقّع. بُنيت حزم Android وF-Droid في CI، وتحققنا من توقيع APK وAAB بالشهادة الأصلية. اجتاز التطبيق فحوص التشغيل على لينكس وماك في GitHub Actions. ما زالت اختبارات الأجهزة الفعلية وتوقيع التوزيع مطلوبة. راجع [حالة المنصات](docs/platform-support.md) و[دليل الهاتف](docs/native.md) و[دليل الكمبيوتر](docs/desktop.md).
+تحمل حُزمتا APK وAAB للنسخة التجريبية شهادة أندرويد الأصلية. حزم الكمبيوتر التجريبية بلا توقيع توزيع موثوق. راجع [تقرير فحوص 3.0.0](docs/stable-3.0.0.md) و[دليل توقيع ويندوز وماك](docs/signing.ar.md) و[حالة المنصات](docs/platform-support.md) و[دليل الهاتف](docs/native.md) و[دليل الكمبيوتر](docs/desktop.md).
 
-عند الترقية من 2.1.0 راجع صوت التنبيه والمنطقة الزمنية للمواقع التي أدخلتها يدويًا. [تفاصيل الترقية](release-notes/v3.0.0-rc.1.md#عند-الترقية).
+عند الترقية من 2.1.0 أو النسخة التجريبية، صدّر نسخة احتياطية أولًا. راجع صوت التنبيه والمنطقة الزمنية للمواقع التي أدخلتها يدويًا. [تفاصيل الترقية](release-notes/v3.0.0.md#عند-الترقية).
 
 ## التطوير
 
@@ -92,7 +92,7 @@ npm run desktop:test
 npm run desktop:smoke
 ```
 
-للتشغيل على الكمبيوتر استخدم `npm run desktop`. لاختبار الترقية ابنِ 2.1.0 بمعزل عن النسخة الحالية ثم شغّل `npm run test:upgrade -- /path/to/old/dist`. [نتائج الاختبارات](docs/qa-matrix.md) · [تقرير الإصدار](docs/release-report.md).
+للتشغيل على الكمبيوتر استخدم `npm run desktop`. لاختبار الترقية ابنِ 2.1.0 بمعزل عن النسخة الحالية ثم شغّل `npm run test:upgrade -- /path/to/old/dist`. [نتائج الاختبارات](docs/qa-matrix.md) · [مقارنات المواقيت](docs/prayer-validation.md) · [تقرير النسخة التجريبية](docs/release-report.md).
 
 ## البنية والخصوصية
 

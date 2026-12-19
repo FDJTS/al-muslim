@@ -204,7 +204,9 @@ function start() {
     if (quitting) return;
     event.preventDefault();
     if (tray && prefs.closeToTray) window.hide();
-    else app.quit();
+    // app.quit() requests another close. Finish cancelling the native request
+    // before starting that shutdown path, including the widgets and tray.
+    else setImmediate(() => { if (!quitting) app.quit(); });
   });
   window.once('ready-to-show', () => {
     window.show();

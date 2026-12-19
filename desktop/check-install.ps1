@@ -35,9 +35,18 @@ function Test-InstalledLaunch {
     if ($process.HasExited -or !$process.MainWindowHandle) { throw 'No installed window appeared.' }
     Start-Sleep -Seconds 2
     $process.Refresh()
-    if (!$process.Responding -or !$process.CloseMainWindow() -or !$process.WaitForExit(20000) -or $process.ExitCode -ne 0) {
-        throw 'Installed application failed to respond and quit cleanly.'
+    Write-Output "Installed window $($process.MainWindowHandle) title '$($process.MainWindowTitle)'"
+    if (!(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" |
+          Where-Object { $_.CommandLine -match '--type=renderer' })) {
+        throw 'An application window appeared without a renderer process.'
     }
+    if (!$process.Responding) { throw 'Installed application failed to respond.' }
+    if (!$process.CloseMainWindow()) { throw 'Could not send a close request to the installed application.' }
+    if (!$process.WaitForExit(20000)) {
+        $process.Refresh()
+        throw "Installed app failed to exit within 20s. Window $($process.MainWindowHandle), profile saved $(Test-Path -LiteralPath $prefs)."
+    }
+    if ($process.ExitCode -ne 0) { throw "Installed application returned $($process.ExitCode)." }
     if (!(Test-Path -LiteralPath $prefs -PathType Leaf)) { throw 'Missing desktop profile after exit.' }
     Write-Output 'Installed app launch and clean quit passed.'
 }

@@ -35,6 +35,7 @@ jobs:
       - run: npm run lint
       - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
       - run: npm run desktop:test
+      - run: node --test scripts/test-assemble-release.mjs
       - run: npm run build
       - run: npm run site
       - run: npx --no-install playwright install --with-deps chromium firefox webkit

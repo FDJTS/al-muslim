@@ -35,13 +35,33 @@ async function until(check, label, timeout = 12000) {
 }
 
 async function screenshot(window, name, folder = output) {
-  await run(window, 'document.fonts.ready.then(() => true)');
-  await delay(300);
-  const image = await window.webContents.capturePage();
-  assert.ok(!image.isEmpty(), name);
-  if (capture) {
-    fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, platform + '-' + name + '.png'), image.toPNG());
+  const contents = window.webContents;
+  await until(() => !contents.isLoadingMainFrame() && run(window, 'document.readyState === "complete"'),
+    'loaded page for ' + name);
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    // Allow layout and a paint after a resize, reload or theme change. macOS can
+    // suspend animation frames for occluded widgets, so bring the target forward.
+    if (await run(window, 'document.hidden')) window.moveTop();
+    await Promise.all([
+      delay(150 * 2 ** attempt),
+      run(window, `(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        return true;
+      })()`),
+    ]);
+    try {
+      const image = await contents.capturePage();
+      assert.ok(!image.isEmpty(), 'Empty capture: ' + name);
+      if (capture) {
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, platform + '-' + name + '.png'), image.toPNG());
+      }
+      return;
+    } catch (error) {
+      if (attempt === 4 || error.message !== 'UnknownVizError') throw error;
+      console.warn('Transient compositor error capturing', name, 'on attempt', attempt);
+    }
   }
 }
 
@@ -281,7 +301,14 @@ async function test(main) {
     assert.deepEqual(errors, [], 'media errors');
     console.log('Online recitation controls passed. Only cdn.mp3quran.net observed.');
   }
-  console.log('Electron smoke passed.');
+  if (await evaluate('window.alMuslimDesktop.state().then(state => state.tray)')) {
+    await preference('closeToTray', true);
+    main.close();
+    await until(() => !main.isDestroyed() && !main.isVisible(), 'close to tray');
+    main.show();
+    await preference('closeToTray', false);
+    console.log('Opt-in close to tray and restore passed.');
+  }
 }
 
 app.on('web-contents-created', (_event, contents) => {
@@ -304,8 +331,24 @@ app.once('browser-window-created', (_event, window) => {
   window.webContents.once('did-finish-load', async () => {
     try {
       await test(window);
-      clearTimeout(timeout);
-      app.quit();
+      const closing = setTimeout(() => { console.error('Default window close failed'); app.exit(1); }, 10000);
+      window.once('closed', () => {
+        clearTimeout(closing);
+        clearTimeout(timeout);
+        console.log('Default close passed. Electron smoke passed.');
+      });
+      if (process.platform === 'win32') {
+        const { execFile } = require('node:child_process');
+        const script = [
+          '$app = [System.Diagnostics.Process]::GetProcessById([int]$env:SMOKE_PID)',
+          'if ($app.MainWindowHandle -ne [IntPtr][long]$env:SMOKE_WINDOW) { throw "Unexpected Windows handle: $($app.MainWindowHandle) / $env:SMOKE_WINDOW" }',
+          'if (!$app.CloseMainWindow()) { throw "Could not send WM_CLOSE" }',
+        ].join('\n');
+        const env = { ...process.env, SMOKE_PID: String(process.pid),
+          SMOKE_WINDOW: String(window.getNativeWindowHandle().readUInt32LE()) };
+        await require('node:util').promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+          { windowsHide: true, env });
+      } else window.close();
     } catch (error) {
       console.error(error);
       app.exit(1);
