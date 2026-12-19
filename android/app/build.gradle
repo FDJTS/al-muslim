@@ -59,7 +59,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // Media session and media-style notification for listening to recitations in the background.
-    implementation "androidx.media:media:1.7.0"
+    implementation "androidx.media:media:1.8.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation 'org.json:json:20250517'
