@@ -49,7 +49,15 @@ describe('release safeguards', () => {
   it('pins actions, creates drafts only, and keeps debug keys outside release jobs', () => {
     for (const filename of readdirSync('.github/workflows').filter((name) => name.endsWith('.yml'))) {
       const yaml = file('.github/workflows/' + filename);
-      for (const [, ref] of yaml.matchAll(/uses:\s+(\S+)/g)) expect(ref).toMatch(/@[a-f0-9]{40}$/);
+      for (const [, ref] of yaml.matchAll(/uses:\s+(\S+)/g)) {
+        // Local calls are resolved at the caller's commit and must opt into workflow_call.
+        if (ref === './.github/workflows/ci.yml' || ref === './.github/workflows/desktop.yml') {
+          expect(filename).toBe('android.yml');
+          expect(file(ref)).toMatch(/^  workflow_call:/m);
+        } else {
+          expect(ref).toMatch(/@[a-f0-9]{40}$/);
+        }
+      }
     }
     const android = file('.github/workflows/android.yml');
     expect(android.slice(android.indexOf('  sign:'))).not.toMatch(/app-debug|assembleDebug/);
