@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Match src/theme/tokens.ts (dark). -->
-    <color name="brand">#6BC895</color>
-    <color name="app_background">#101311</color>
-    <color name="splash_mark">#6BC895</color>
+    <color name="brand">@color/widget_dark_primary</color>
+    <color name="app_background">#111613</color>
+    <color name="splash_mark">@color/widget_dark_primary</color>
 
-    <!-- Home screen widgets. -->
-    <color name="widget_surface">#181C19</color>
-    <color name="widget_text">#E7EBE7</color>
-    <color name="widget_text_secondary">#A0AAA3</color>
-    <color name="widget_divider">#2A302C</color>
-    <color name="widget_soft">#17291F</color>
+    <color name="widget_surface">@color/widget_dark_surface</color>
+    <color name="widget_text">@color/widget_dark_ink</color>
+    <color name="widget_text_secondary">@color/widget_dark_sub</color>
+    <color name="widget_divider">@color/widget_dark_line</color>
+    <color name="widget_soft">@color/widget_dark_wash</color>
 </resources>

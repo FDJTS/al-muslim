@@ -1,290 +1,309 @@
-import BookmarkBorderOutlined from '@mui/icons-material/BookmarkBorderOutlined';
-import BookmarkRemoveOutlined from '@mui/icons-material/BookmarkRemoveOutlined';
-import ClearOutlined from '@mui/icons-material/ClearOutlined';
-import SearchOutlined from '@mui/icons-material/SearchOutlined';
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Divider from '@mui/material/Divider';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import LinearProgress from '@mui/material/LinearProgress';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useState } from 'react';
+import {
+  Bookmark,
+  BookMarked,
+  ChevronRight,
+  Headphones,
+  ListMusic,
+  ListPlus,
+  Play,
+  Search,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router';
-import { AppHeader } from '@/components/AppHeader';
-import { PageContent, Section } from '@/components/Page';
-import { AyahPreview, QuranSurahCard, surahDisplayName } from '@/components/quran';
-import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { MIN_QUERY_LENGTH, normalizeArabic, searchAyahs, type SearchResult } from '@/domain/quran/search';
-import { TOTAL_AYAHS, type SurahInfo } from '@/domain/quran/types';
-import { useAsync } from '@/hooks/useAsync';
-import { usePageTitle } from '@/hooks/useDeviceFeatures';
+import { Page, useCopy } from '@/components/Page';
+import { matchesSurah, surahDisplayName, surahMeta, VerseMatches } from '@/components/quran';
+import { ReciterChoice } from '@/components/RecitationBar';
+import { getSurah, SURAHS } from '@/services/quranRepository';
+import { useRecitation } from '@/hooks/useRecitation';
 import { useI18n } from '@/i18n';
-import { loadSearchIndex, SURAHS, getSurah } from '@/services/quranRepository';
-import { ayahsRead, toggleBookmark, totalAyahsRead, useQuranState } from '@/stores/quran';
+import { useJournal, updateJournal } from '@/stores/journal';
+import { useQuranState, ayahsRead, toggleBookmark, totalAyahsRead } from '@/stores/quran';
+import { TOTAL_AYAHS } from '@/domain/quran/types';
+import { divisions, verseAt, readingUrl, type Division } from '@/domain/quran/divisions';
+import styles from './library.module.css';
 
-const foldLatin = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036F]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-
-function matchSurahs(query: string): readonly SurahInfo[] {
-  const trimmed = query.trim();
-  if (trimmed === '') return SURAHS;
-  if (/^\d{1,3}$/.test(trimmed)) return SURAHS.filter((surah) => surah.id === Number(trimmed));
-  const latin = foldLatin(trimmed);
-  const arabic = normalizeArabic(trimmed).replace(/^سوره /, '');
-  return SURAHS.filter(
-    (surah) =>
-      (latin !== '' && (foldLatin(surah.englishName).includes(latin) || foldLatin(surah.meaning).includes(latin))) ||
-      (arabic !== '' && normalizeArabic(surah.name).includes(arabic)),
+function DivisionIndex() {
+  const i = useI18n(),
+    c = useCopy();
+  const [unit, change] = useState<Division>('juz'),
+    [page, jump] = useState(1),
+    [input, setInput] = useState('1');
+  function select(number: number) {
+    setInput(String(number));
+    jump(number);
+  }
+  const labels = { juz: c('Juz', 'الجزء'), hizb: c('Hizb', 'الحزب'), page: c('Page', 'الصفحة') };
+  const partitions = divisions[unit];
+  const start = unit === 'page' ? Math.floor((page - 1) / 24) * 24 : 0;
+  const last = unit === 'page' ? Math.min(start + 24, partitions.length) : partitions.length;
+  const cite = (n: number) => {
+    const ref = verseAt(n);
+    return surahDisplayName(i, getSurah(ref.surah)!) + ' ' + ref.ayah;
+  };
+  return (
+    <section className="stack">
+      <div className="between">
+        <label className="row">
+          {c('Browse by', 'تصفّح حسب')}
+          <select value={unit} onChange={(e) => change(e.target.value as Division)}>
+            <option value="juz">{labels.juz}</option>
+            <option value="hizb">{labels.hizb}</option>
+            <option value="page">{c('Medina page', 'صفحة مصحف المدينة')}</option>
+          </select>
+        </label>
+        {unit === 'page' && (
+          <label className="row">
+            {c('Jump to page', 'انتقل إلى صفحة')}
+            <input
+              name="page"
+              min={1}
+              max={partitions.length}
+              type="number"
+              inputMode="numeric"
+              value={input}
+              onBlur={() => setInput(String(page))}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (e.target.value && e.currentTarget.validity.valid) jump(e.currentTarget.valueAsNumber);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <div className={styles.index}>
+        {partitions.slice(start, last).map((n, k) => {
+          const number = start + k + 1;
+          return (
+            <Link
+              key={n}
+              to={readingUrl(verseAt(n))}
+              className={styles.division}
+              aria-current={unit === 'page' && page === number ? 'page' : undefined}
+            >
+              <strong>
+                {labels[unit]} {number}
+              </strong>
+              <small>
+                {cite(n)} – {cite((partitions[number] ?? TOTAL_AYAHS + 1) - 1)}
+              </small>
+            </Link>
+          );
+        })}
+      </div>
+      {unit === 'page' && (
+        <div className="between">
+          <button disabled={start === 0} onClick={() => select(start)}>
+            {c('Previous pages', 'الصفحات السابقة')}
+          </button>
+          <button disabled={last === partitions.length} onClick={() => select(last + 1)}>
+            {c('Next pages', 'الصفحات التالية')}
+          </button>
+        </div>
+      )}
+      <small>
+        {c('Division references', 'مراجع التقسيم')} ·{' '}
+        <a href="https://tanzil.net/docs/Quran_Metadata" target="_blank" rel="noreferrer">
+          Tanzil.info © 2008–2009 · CC BY
+        </a>
+      </small>
+    </section>
   );
 }
-
-/** Full-text search results. The index is built the first time it is needed. */
-function AyahResults({ query }: { query: string }) {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const [attempt, setAttempt] = useState(0);
-  const state = useAsync(`search:${attempt}`, loadSearchIndex);
-
-  const result = useMemo<SearchResult | null>(
-    () => (state.status === 'ready' ? searchAyahs(state.value.index, query, 50) : null),
-    [state, query],
-  );
-
+export default function QuranPage() {
+  const i = useI18n(),
+    { t } = i,
+    c = useCopy(),
+    q = useQuranState(),
+    { queue, lastAudio } = useJournal(),
+    player = useRecitation();
+  const [tab, set] = useState(0),
+    [query, find] = useState('');
+  const list = SURAHS.filter((s) => matchesSurah(s, query.trim()));
+  const name = (id: number) => surahDisplayName(i, getSurah(id)!);
+  const read = totalAyahsRead(q);
+  const tabs = [t('quran.surahs'), c('Juz', 'الأجزاء'), t('quran.bookmarks'), c('Queue', 'الاستماع')];
   return (
-    <Section title={t('quran.ayahResults')}>
-      {state.status === 'error' ? (
-        <ErrorState compact body={t('quran.searchError')} onRetry={() => setAttempt((value) => value + 1)} />
-      ) : !result || state.status !== 'ready' ? (
-        <LoadingState compact label={t('quran.searching')} />
-      ) : result.total === 0 ? (
-        <Typography variant="body2" color="textSecondary" role="status">
-          {t('quran.noAyahResults')}
-        </Typography>
-      ) : (
+    <Page
+      title={t('quran.title')}
+      actions={
+        <Link className="button" to="/khatma">
+          <BookMarked />
+          {c('Khatma', 'الختمة')}
+        </Link>
+      }
+    >
+      <div className={styles.top}>
+        <label className={styles.find}>
+          <Search aria-hidden />
+          <input
+            type="search"
+            aria-label={t('common.search')}
+            value={query}
+            onChange={(e) => {
+              find(e.target.value);
+              set(0);
+            }}
+            placeholder={t('quran.searchPlaceholder')}
+          />
+        </label>
+        {q.lastRead && (
+          <Link className={styles.resume} to={readingUrl(q.lastRead)}>
+            <span>{t('home.continueReading')}</span>
+            <bdi>
+              {name(q.lastRead.surah)} {q.lastRead.ayah}
+            </bdi>
+            <ChevronRight />
+          </Link>
+        )}
+      </div>
+      <div className={styles.head}>
+        <div className={styles.tabs}>
+          {tabs.map((label, n) => (
+            <button
+              key={n}
+              onClick={() => {
+                set(n);
+                find('');
+              }}
+              aria-pressed={n === tab}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === 0 && (
+          <span
+            className={styles.progress}
+            title={t('settings.readingProgressValue', { read, total: TOTAL_AYAHS })}
+          >
+            <progress value={read} max={TOTAL_AYAHS} aria-label={t('settings.readingProgress')} />
+            <bdi>
+              {read} / {TOTAL_AYAHS}
+            </bdi>
+          </span>
+        )}
+      </div>
+      {tab === 0 && (
         <>
-          <Typography variant="body2" color="textSecondary" role="status" sx={{ mb: 1 }}>
-            {t('quran.ayahResultsCount', { shown: result.matches.length, total: result.total })}
-          </Typography>
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {result.matches.map(({ surah, ayah }, index) => {
-              const info = getSurah(surah);
-              if (!info) return null;
+          <VerseMatches query={query} />
+          {!list.length && <p>{t('quran.noSurahResults')}</p>}
+          <div className={styles.chapters}>
+            {list.map((s) => {
+              const count = ayahsRead(q, s.id);
               return (
-                <Box component="li" key={`${surah}:${ayah}`}>
-                  {index > 0 && <Divider />}
-                  <ButtonBase
-                    component={Link}
-                    to={`/quran/${surah}?ayah=${ayah}`}
-                    sx={{ display: 'block', width: '100%', textAlign: 'start', py: 1.5, px: 1, borderRadius: 1 }}
+                <div key={s.id} className={styles.chapter}>
+                  <Link to={'/quran/' + s.id}>
+                    <span className={styles.number}>{s.id}</span>
+                    <span>
+                      <strong>{name(s.id)}</strong>
+                      <small>
+                        {surahMeta(i, s)}
+                        {count > 0 && ' · ' + Math.floor((100 * count) / s.ayahs) + '%'}
+                      </small>
+                    </span>
+                    {i.language === 'en' && (
+                      <span className={styles.script} lang="ar" dir="rtl">
+                        {s.name}
+                      </span>
+                    )}
+                  </Link>
+                  <button
+                    className="icon"
+                    aria-label={t('quran.listen') + ' ' + name(s.id)}
+                    title={t('quran.listen')}
+                    onClick={() => player.start(s.id, 1)}
                   >
-                    <AyahPreview surah={surah} ayah={ayah} text={state.value.text[surah - 1]?.[ayah - 1]} />
-                    <Typography variant="body2" color="textSecondary" component="span" sx={{ display: 'block', mt: 0.5 }}>
-                      {t('quran.ayahRef', { surah: surahDisplayName(i18n, info), ayah })}
-                    </Typography>
-                  </ButtonBase>
-                </Box>
+                    <Headphones />
+                  </button>
+                  <button
+                    className="icon"
+                    aria-label={c('Queue ', 'أضف للقائمة ') + name(s.id)}
+                    title={c('Add to queue', 'أضف لقائمة الاستماع')}
+                    onClick={() => {
+                      updateJournal({ queue: [...queue, s.id] });
+                      set(3);
+                    }}
+                  >
+                    <ListPlus />
+                  </button>
+                </div>
               );
             })}
-          </Box>
+          </div>
         </>
       )}
-    </Section>
-  );
-}
-
-function ContinueReading() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const quran = useQuranState();
-  const { lastRead } = quran;
-  const surah = lastRead ? getSurah(lastRead.surah) : undefined;
-  if (!lastRead || !surah) return null;
-  // Progress is what has been read, not where the reader happens to be.
-  const read = ayahsRead(quran, surah.id);
-  const total = totalAyahsRead(quran);
-  const percent = Math.floor((total / TOTAL_AYAHS) * 100);
-
-  return (
-    <ButtonBase
-      component={Link}
-      to={`/quran/${lastRead.surah}?ayah=${lastRead.ayah}`}
-      sx={{
-        display: 'block',
-        width: '100%',
-        textAlign: 'start',
-        p: 2,
-        borderRadius: 1,
-        border: 1,
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-      }}
-    >
-      <Typography variant="overline" component="span" color="textSecondary" sx={{ display: 'block' }}>
-        {t('home.continueReading')}
-      </Typography>
-      <Typography variant="subtitle1" component="span" sx={{ display: 'block' }}>
-        {t('quran.ayahRef', { surah: surahDisplayName(i18n, surah), ayah: lastRead.ayah })}
-      </Typography>
-      <LinearProgress variant="determinate" value={(read / surah.ayahs) * 100} aria-hidden sx={{ my: 1.25 }} />
-      <Typography variant="body2" color="textSecondary" component="span" sx={{ display: 'block' }}>
-        {t('quran.readInSurah', { read, total: surah.ayahs })}
-      </Typography>
-      {total > 0 && (
-        <Typography variant="body2" color="textSecondary" component="span" sx={{ display: 'block' }}>
-          {percent < 1 ? t('quran.readOverallLow') : t('quran.readOverall', { percent })}
-        </Typography>
-      )}
-    </ButtonBase>
-  );
-}
-
-function Bookmarks() {
-  const i18n = useI18n();
-  const { t } = i18n;
-  const { bookmarks } = useQuranState();
-
-  if (bookmarks.length === 0) {
-    return (
-      <EmptyState
-        icon={<BookmarkBorderOutlined />}
-        title={t('quran.noBookmarksTitle')}
-        body={t('quran.noBookmarksBody')}
-      />
-    );
-  }
-
-  return (
-    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-      {bookmarks.map((bookmark, index) => {
-        const surah = getSurah(bookmark.surah);
-        if (!surah) return null;
-        const ref = t('quran.ayahRef', { surah: surahDisplayName(i18n, surah), ayah: bookmark.ayah });
-        return (
-          <Box component="li" key={`${bookmark.surah}:${bookmark.ayah}`}>
-            {index > 0 && <Divider />}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <ButtonBase
-                component={Link}
-                to={`/quran/${bookmark.surah}?ayah=${bookmark.ayah}`}
-                sx={{ display: 'block', flex: 1, minWidth: 0, textAlign: 'start', py: 1.5, px: 1, borderRadius: 1 }}
+      {tab === 1 && <DivisionIndex />}
+      {tab === 2 && (
+        <section className={styles.saved}>
+          {!q.bookmarks.length && (
+            <div className={styles.empty}>
+              <Bookmark />
+              <h2>{t('quran.noBookmarksTitle')}</h2>
+              <p>{t('quran.noBookmarksBody')}</p>
+            </div>
+          )}
+          {q.bookmarks.map((b) => (
+            <div key={b.surah + ':' + b.ayah} className="item">
+              <Link to={readingUrl(b)}>{t('quran.ayahRef', { surah: name(b.surah), ayah: b.ayah })}</Link>
+              <button
+                className="icon"
+                onClick={() => toggleBookmark(b)}
+                aria-label={t('quran.removeBookmark')}
+                title={t('quran.removeBookmark')}
               >
-                <AyahPreview surah={bookmark.surah} ayah={bookmark.ayah} />
-                <Typography variant="body2" color="textSecondary" component="span" sx={{ display: 'block', mt: 0.5 }}>
-                  {ref}
-                </Typography>
-              </ButtonBase>
-              <IconButton onClick={() => toggleBookmark(bookmark)} aria-label={t('quran.removeBookmarkFor', { ref })}>
-                <BookmarkRemoveOutlined />
-              </IconButton>
-            </Box>
-          </Box>
-        );
-      })}
-    </Box>
-  );
-}
-
-export default function QuranPage() {
-  const { t } = useI18n();
-  const quran = useQuranState();
-  const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'surahs' | 'bookmarks'>('surahs');
-  const deferredQuery = useDeferredValue(query);
-  usePageTitle(t('quran.title'), t('app.name'));
-
-  const searching = query.trim() !== '';
-  const surahs = useMemo(() => matchSurahs(deferredQuery), [deferredQuery]);
-  // Ayah text is Arabic, so only Arabic queries are worth a full-text search.
-  const arabicQuery = /[\u0621-\u064A]/.test(deferredQuery) ? normalizeArabic(deferredQuery) : '';
-  const searchAyahText = arabicQuery.length >= MIN_QUERY_LENGTH;
-
-  return (
-    <>
-      <AppHeader title={t('quran.title')}>
-        <TextField
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('quran.searchPlaceholder')}
-          type="search"
-          size="small"
-          fullWidth
-          autoComplete="off"
-          slotProps={{
-            htmlInput: { 'aria-label': t('common.search'), enterKeyHint: 'search' },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchOutlined fontSize="small" />
-                </InputAdornment>
-              ),
-              endAdornment: searching ? (
-                <InputAdornment position="end">
-                  <IconButton size="small" edge="end" onClick={() => setQuery('')} aria-label={t('common.clear')}>
-                    <ClearOutlined fontSize="small" />
-                  </IconButton>
-                </InputAdornment>
-              ) : undefined,
-            },
-          }}
-        />
-        {!searching && (
-          <Tabs
-            value={tab}
-            onChange={(_, value: 'surahs' | 'bookmarks') => setTab(value)}
-            variant="fullWidth"
-            sx={{ mt: 0.5, borderBottom: 1, borderColor: 'divider' }}
-          >
-            <Tab value="surahs" label={t('quran.surahs')} />
-            <Tab value="bookmarks" label={t('quran.bookmarks')} />
-          </Tabs>
-        )}
-      </AppHeader>
-
-      <PageContent gap={2}>
-        {searching ? (
-          <>
-            <Section title={t('quran.surahs')}>
-              {surahs.length === 0 ? (
-                <Typography variant="body2" color="textSecondary" role="status">
-                  {t('quran.noSurahResults')}
-                </Typography>
-              ) : (
-                <Box>
-                  {surahs.map((surah) => (
-                    <QuranSurahCard key={surah.id} surah={surah} read={ayahsRead(quran, surah.id)} />
-                  ))}
-                </Box>
-              )}
-            </Section>
-            {searchAyahText ? (
-              <AyahResults query={arabicQuery} />
-            ) : (
-              <Typography variant="body2" color="textSecondary">
-                {t('quran.searchArabicHint')}
-              </Typography>
+                <Bookmark fill="currentColor" />
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+      {tab === 3 && (
+        <section className={styles.saved}>
+          <ReciterChoice />
+          <small>
+            {c(
+              'Audio streams from cdn.mp3quran.net when you press play.',
+              'عند التشغيل يتم بث التلاوة من cdn.mp3quran.net.',
             )}
-          </>
-        ) : tab === 'bookmarks' ? (
-          <Bookmarks />
-        ) : (
-          <>
-            <ContinueReading />
-            <Box>
-              {surahs.map((surah) => (
-                <QuranSurahCard key={surah.id} surah={surah} read={ayahsRead(quran, surah.id)} />
-              ))}
-            </Box>
-          </>
-        )}
-      </PageContent>
-    </>
+          </small>
+          {lastAudio && (
+            <button className="plain" onClick={() => player.start(lastAudio.surah, lastAudio.ayah)}>
+              <Headphones />
+              {c('Resume', 'متابعة الاستماع')} · {name(lastAudio.surah)} {lastAudio.ayah}
+            </button>
+          )}
+          {!queue.length && (
+            <div className={styles.empty}>
+              <ListMusic />
+              <p>
+                {c('Use the list icon beside a surah to add it.', 'أضف السور باستخدام رمز القائمة بجانب كل سورة.')}
+              </p>
+            </div>
+          )}
+          {queue.map((id, n) => (
+            <div className="item" key={n}>
+              <button
+                className="plain"
+                onClick={() => {
+                  updateJournal({ queue: queue.slice(n + 1) });
+                  player.start(id, 1);
+                }}
+              >
+                <Play />
+                {t('quran.play')} · {name(id)}
+              </button>
+              <button
+                className="icon"
+                aria-label={t('common.clear') + ' ' + name(id)}
+                onClick={() => updateJournal({ queue: queue.filter((_, k) => k !== n) })}
+              >
+                <X />
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+    </Page>
   );
 }

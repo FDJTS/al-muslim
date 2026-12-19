@@ -1,0 +1,21 @@
+.desktop h3 {
+  margin-block: 20px 8px;
+}
+.desktop label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.desktop p {
+  font-size: var(--sm);
+  margin-block: 10px;
+}
+.desktop p:not([role='alert']) {
+  color: var(--sub);
+}

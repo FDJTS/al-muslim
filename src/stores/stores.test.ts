@@ -48,11 +48,20 @@ describe('stores recover from damaged data', () => {
     expect(settings.ayahRepeat).toBe(1);
     expect(settings.playbackVolume).toBe(1);
     expect(settings.onboarded).toBe(false);
-    expect(sanitizeSettings({ ayahRepeat: 0, playbackVolume: 0 })).toMatchObject({ ayahRepeat: 0, playbackVolume: 0 });
-    expect(sanitizeSettings({ ayahRepeat: 4, playbackVolume: 2 })).toMatchObject({ ayahRepeat: 1, playbackVolume: 1 });
+    expect(sanitizeSettings({ ayahRepeat: 0, playbackVolume: 0 })).toMatchObject({
+      ayahRepeat: 0,
+      playbackVolume: 0,
+    });
+    expect(sanitizeSettings({ ayahRepeat: 4, playbackVolume: 2 })).toMatchObject({
+      ayahRepeat: 1,
+      playbackVolume: 1,
+    });
     expect(sanitizeSettings({ ayahRepeat: 10, playbackVolume: 0.26 }).playbackVolume).toBe(0.3);
     expect(sanitizeSettings(undefined)).toEqual(sanitizeSettings('garbage'));
-    expect(sanitizeSettings({ theme: 'amoled', hijriAdjustment: 7 })).toMatchObject({ theme: 'amoled', hijriAdjustment: 2 });
+    expect(sanitizeSettings({ theme: 'amoled', hijriAdjustment: 7 })).toMatchObject({
+      theme: 'amoled',
+      hijriAdjustment: 2,
+    });
   });
 
   it('rejects impossible locations and unknown time zones', () => {
@@ -70,12 +79,20 @@ describe('stores recover from damaged data', () => {
     expect(cairo).toMatchObject({ latitude: 30.05, longitude: 31.25, source: 'manual', name: 'Cairo' });
     expect(cairo?.timeZone).toBeUndefined();
     expect(cairo?.countryCode).toBeUndefined();
-    expect(sanitizeLocation({ latitude: 30, longitude: 31, timeZone: 'Africa/Cairo' })?.timeZone).toBe('Africa/Cairo');
+    expect(sanitizeLocation({ latitude: 30, longitude: 31, timeZone: 'Africa/Cairo' })?.timeZone).toBe(
+      'Africa/Cairo',
+    );
   });
 
   it('drops bookmarks and positions that do not exist in the Quran', () => {
     const state = sanitizeQuranState({
-      bookmarks: [{ surah: 999, ayah: 1 }, { surah: 2, ayah: 255 }, 'junk', { surah: 2, ayah: 255 }, { surah: 1, ayah: 8 }],
+      bookmarks: [
+        { surah: 999, ayah: 1 },
+        { surah: 2, ayah: 255 },
+        'junk',
+        { surah: 2, ayah: 255 },
+        { surah: 1, ayah: 8 },
+      ],
       lastRead: { surah: 1, ayah: 99 },
     });
     expect(state.bookmarks.map((b) => `${b.surah}:${b.ayah}`)).toEqual(['2:255']);
@@ -85,7 +102,17 @@ describe('stores recover from damaged data', () => {
 
   it('keeps only read ayahs that exist', () => {
     const state = sanitizeQuranState({
-      read: { 1: [[1, 3], [3, 99]], 2: [[280, 290]], 115: [[1, 2]], x: [[1, 2]], 112: 'junk', 114: [[7, 9]] },
+      read: {
+        1: [
+          [1, 3],
+          [3, 99],
+        ],
+        2: [[280, 290]],
+        115: [[1, 2]],
+        x: [[1, 2]],
+        112: 'junk',
+        114: [[7, 9]],
+      },
     });
     expect(state.read).toEqual({ 1: [[1, 7]], 2: [[280, 286]] });
     expect(ayahsRead(state, 1)).toBe(7);
@@ -111,9 +138,9 @@ describe('stores recover from damaged data', () => {
 
   it('ignores malformed adhkar counts', () => {
     expect(sanitizeAdhkarProgress([1, 2, 3])).toEqual({ day: '', counts: {} });
-    expect(
-      sanitizeAdhkarProgress({ day: '2026-10-03', counts: { a: 3, b: -1, c: 'x', d: 2.5, e: 1e9 } }),
-    ).toEqual({ day: '2026-10-03', counts: { a: 3 } });
+    expect(sanitizeAdhkarProgress({ day: '2026-10-03', counts: { a: 3, b: -1, c: 'x', d: 2.5, e: 1e9 } })).toEqual(
+      { day: '2026-10-03', counts: { a: 3 } },
+    );
   });
 
   it('toggles bookmarks without duplicates', () => {
@@ -164,7 +191,7 @@ describe('notification plan', () => {
     expect(plan.every((item) => Number.isInteger(item.id) && item.id < 2 ** 31)).toBe(true);
   });
 
-  it('names the midday prayer of a Friday Jumu’ah', () => {
+  it('labels calculated Friday midday as Dhuhr, without inferring the mosque time', () => {
     // 3 October 2026 is a Saturday, so the Friday in a week of days is the 9th.
     const week = Array.from({ length: 7 }, (_, index) => {
       const date = addDays(start, index);
@@ -186,11 +213,11 @@ describe('notification plan', () => {
       'Dhuhr',
       'Dhuhr',
       'Dhuhr',
-      'Jumu’ah',
+      'Dhuhr',
     ]);
     const friday = middays[6]!;
     expect(friday.date).toEqual({ year: 2026, month: 10, day: 9 });
-    expect(prayerName(createI18n('ar'), friday.prayer, friday.date)).toBe('الجمعة');
+    expect(prayerName(createI18n('ar'), friday.prayer, friday.date)).toBe('الظهر');
     // Every other prayer of that Friday keeps its name.
     const asr = plan.find((item) => item.prayer === 'asr' && item.date.day === 9)!;
     expect(prayerName(createI18n('ar'), asr.prayer, asr.date)).toBe('العصر');

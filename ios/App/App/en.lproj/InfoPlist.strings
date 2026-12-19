@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Al-Muslim";
+"NSLocationWhenInUseUsageDescription" = "Use your position on this device to calculate prayer times and the direction of the Qiblah.";
+"NSMotionUsageDescription" = "Orient the Qiblah compass when you choose to enable the sensor.";

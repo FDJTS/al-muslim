@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Al-Muslim</title>
+  <link rel="stylesheet" href="widget.css">
+  <script src="widget.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="/logo.svg" width="22" height="22" alt="">
+    <strong id="heading"></strong>
+    <button data-action="close" id="close"><svg viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></svg></button>
+  </header>
+  <main id="prayers" hidden>
+    <button class="summary" data-action="home">
+      <img id="landscape" alt="" hidden>
+      <span id="when"></span>
+      <span id="next"></span>
+      <bdi id="countdown" dir="ltr"></bdi>
+    </button>
+    <dl id="schedule"></dl>
+  </main>
+  <main id="reading" hidden>
+    <button class="plan" data-action="khatma">
+      <strong id="title"></strong>
+      <span id="remaining"></span>
+      <progress id="progress" max="6236"></progress>
+      <bdi id="read" dir="ltr"></bdi>
+    </button>
+    <nav>
+      <button data-action="morning"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><span id="morning"></span></button>
+      <button data-action="evening"><svg viewBox="0 0 24 24"><path d="M20 14a9 9 0 0 1-10-11A9.2 9.2 0 1 0 20 14Z"/></svg><span id="evening"></span></button>
+    </nav>
+  </main>
+  <main id="audio" hidden>
+    <button id="reader" data-action="quran"></button>
+    <nav dir="ltr" id="controls">
+      <button id="previous" data-action="previous"><svg viewBox="0 0 24 24"><path d="M5 4v16M19 5L8 12l11 7Z"/></svg></button>
+      <button id="play" data-action="play"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg></button>
+      <button id="pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg></button>
+      <button id="next-track" data-action="next"><svg viewBox="0 0 24 24"><path d="M19 4v16M5 5l11 7-11 7Z"/></svg></button>
+    </nav>
+  </main>
+</body>
+</html>

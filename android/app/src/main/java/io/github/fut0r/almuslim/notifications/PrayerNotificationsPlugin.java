@@ -141,7 +141,7 @@ public class PrayerNotificationsPlugin extends Plugin {
         open(call, intent, appDetails(context));
     }
 
-    /** Android 12 only: the "Alarms & reminders" switch. Later versions grant it at install. */
+    /** Android 12 and later, only when the user requests precise alerts. */
     @PluginMethod
     public void openExactAlarmSettings(PluginCall call) {
         Context context = getContext();
@@ -160,7 +160,7 @@ public class PrayerNotificationsPlugin extends Plugin {
     @PluginMethod
     public void openBatterySettings(PluginCall call) {
         Context context = getContext();
-        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.getPackageName()));
+        Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
         open(call, intent, appDetails(context));
     }
 

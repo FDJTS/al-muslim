@@ -1,6 +1,3 @@
-import Box from '@mui/material/Box';
-import { useTheme } from '@mui/material/styles';
-
 const SIZE = 300;
 const CENTER = SIZE / 2;
 const RADIUS = 122;
@@ -31,8 +28,15 @@ interface QiblahCompassProps {
  * shows the qiblah. It is never mirrored for right-to-left languages.
  */
 export function QiblahCompass({ bearing, rotation, aligned, cardinal, label }: QiblahCompassProps) {
-  const theme = useTheme();
-  const { tokens, fonts } = theme.app;
+  const tokens = {
+    primary: 'var(--primary)',
+    text: 'var(--ink)',
+    background: 'var(--paper)',
+    surface: 'var(--surface)',
+    divider: 'var(--line)',
+    textSecondary: 'var(--sub)',
+    onPrimary: 'var(--on)',
+  };
   const live = rotation !== null;
 
   const accent = tokens.primary;
@@ -47,12 +51,17 @@ export function QiblahCompass({ bearing, rotation, aligned, cardinal, label }: Q
   ];
 
   return (
-    <Box
-      component="svg"
+    <svg
       viewBox={`0 0 ${SIZE} ${SIZE}`}
       role="img"
       aria-label={label}
-      sx={{ width: 'min(78vw, 46vh, 340px)', height: 'auto', display: 'block', mx: 'auto', overflow: 'visible' }}
+      style={{
+        width: 'min(78vw, 46vh, 340px)',
+        height: 'auto',
+        display: 'block',
+        marginInline: 'auto',
+        overflow: 'visible',
+      }}
     >
       {live && (
         <path
@@ -103,7 +112,7 @@ export function QiblahCompass({ bearing, rotation, aligned, cardinal, label }: Q
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontFamily={fonts.heading}
+              fontFamily={'var(--heading)'}
               fontSize="17"
               fontWeight={angle === 0 ? 700 : 500}
               fill={angle === 0 ? tokens.text : tokens.textSecondary}
@@ -113,7 +122,15 @@ export function QiblahCompass({ bearing, rotation, aligned, cardinal, label }: Q
             </text>
           );
         })}
-        <line x1={CENTER} y1={CENTER} x2={lineX} y2={lineY} stroke={accent} strokeWidth="2.5" strokeLinecap="round" />
+        <line
+          x1={CENTER}
+          y1={CENTER}
+          x2={lineX}
+          y2={lineY}
+          stroke={accent}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
         <circle cx={CENTER} cy={CENTER} r="5" fill={accent} />
         {/* The Kaaba marker, kept upright relative to the dial. */}
         <g transform={`translate(${markerX} ${markerY}) rotate(${bearing})`}>
@@ -125,6 +142,6 @@ export function QiblahCompass({ bearing, rotation, aligned, cardinal, label }: Q
           />
         </g>
       </g>
-    </Box>
+    </svg>
   );
 }

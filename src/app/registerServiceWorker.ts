@@ -6,7 +6,7 @@ import { isNative } from '@/services/platform';
  * every file already ships with the package.
  */
 export function registerServiceWorker(): void {
-  if (isNative || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  if (window.alMuslimDesktop || isNative || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   void import('virtual:pwa-register')
     .then(({ registerSW }) => registerSW({ immediate: true }))
     .catch(() => undefined); // Offline support is an enhancement; the app runs without it.

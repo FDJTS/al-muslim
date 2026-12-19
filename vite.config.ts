@@ -21,13 +21,12 @@ export default defineConfig({
         id: './',
         name: 'Al-Muslim',
         short_name: 'Al-Muslim',
-        description:
-          'Prayer times, Quran, adhkar, qiblah and Hijri calendar. Private, offline, open source.',
+        description: 'Prayer times, Quran, adhkar, qiblah and Hijri calendar. Private, offline, open source.',
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#F6F7F4',
-        theme_color: '#1C6B4A',
+        background_color: '#F5F6F3',
+        theme_color: '#205747',
         categories: ['lifestyle', 'education', 'books'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -39,8 +38,7 @@ export default defineConfig({
       workbox: {
         // Everything the app needs is precached so it works fully offline,
         // including the complete Quran text and the city list.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
-        // The adhan is large and optional: the app stores it itself when it is first needed.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,txt}'],
         // Ayah timings are only of use while streaming a recitation, which needs a connection anyway.
         globIgnores: ['**/audio/**', '**/data/recitation/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

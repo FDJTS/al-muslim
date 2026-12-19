@@ -1,24 +1,23 @@
 package io.github.fut0r.almuslim.notifications;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.media.AudioAttributes;
-import android.net.Uri;
 import android.os.Build;
-import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import io.github.fut0r.almuslim.MainActivity;
 import io.github.fut0r.almuslim.R;
+import java.util.HashSet;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -39,8 +38,10 @@ final class PrayerAlarms {
     /** Outside the ids of prayer times, which are built from the date. */
     static final int TEST_ID = 1;
 
-    /** Bundled in res/raw by scripts/sync-android-assets.mjs. */
-    private static final String ADHAN_SOUND = "adhan";
+    // The old custom channel permanently references a removed raw resource.
+    private static final String CHANNEL_ID = "prayer-times";
+    private static final String KEY_ARMED = "armed";
+    private static final String KEY_UPDATED = "updated";
 
     private static final String PREFERENCES = "prayer_notifications";
     private static final String KEY_SCHEDULE = "schedule";
@@ -71,22 +72,22 @@ final class PrayerAlarms {
 
     /**
      * Replaces everything scheduled with `schedule`:
-     * {"channel": {"id", "name", "description", "adhan"}, "items": [{"id", "at", "title", "body"}]}.
+     * {"channel": {"id", "name", "description"}, "items": [{"id", "at", "title", "body"}]}.
      * Returns how many notifications are now waiting.
      */
-    static int replace(Context context, JSONObject schedule) {
+    static synchronized int replace(Context context, JSONObject schedule) {
         cancelAlarms(context, read(context, KEY_SCHEDULE));
         preferences(context).edit().putString(KEY_SCHEDULE, schedule.toString()).remove(KEY_LAST_ERROR).apply();
         return arm(context);
     }
 
-    static void clear(Context context) {
+    static synchronized void clear(Context context) {
         cancelAlarms(context, read(context, KEY_SCHEDULE));
-        preferences(context).edit().remove(KEY_SCHEDULE).apply();
+        preferences(context).edit().remove(KEY_SCHEDULE).remove(KEY_ARMED).remove(KEY_UPDATED).remove(KEY_LAST_ERROR).apply();
     }
 
     /** Sets an alarm for every notification that is still to come. Safe to repeat. */
-    static int arm(Context context) {
+    static synchronized int arm(Context context) {
         JSONObject schedule = read(context, KEY_SCHEDULE);
         if (schedule == null) return 0;
         ensureChannel(context, schedule.optJSONObject("channel"));
@@ -94,15 +95,17 @@ final class PrayerAlarms {
         JSONArray items = schedule.optJSONArray("items");
         if (items == null) return 0;
         long now = System.currentTimeMillis();
-        int armed = 0;
+        Set<String> armed = new HashSet<>();
         for (int index = 0; index < items.length(); index += 1) {
             JSONObject item = items.optJSONObject(index);
             if (item == null) continue;
             long at = item.optLong("at", 0);
             if (at <= now) continue;
-            if (setAlarm(context, item.optInt("id", 0), at)) armed += 1;
+            int id = item.optInt("id", 0);
+            if (id > TEST_ID && setAlarm(context, id, at)) armed.add(String.valueOf(id));
         }
-        return armed;
+        preferences(context).edit().putStringSet(KEY_ARMED, armed).putLong(KEY_UPDATED, now).apply();
+        return armed.size();
     }
 
     /** Shows one notification a few seconds from now, through the same path as a prayer time. */
@@ -192,14 +195,17 @@ final class PrayerAlarms {
 
         long at = item.optLong("at", 0);
         long now = System.currentTimeMillis();
-        if (now - at > TOO_LATE_MS) return;
+        if (now < at || now - at > TOO_LATE_MS) return;
         if (!notificationsAllowed(context)) {
             rememberError(context, "Notifications are switched off for the app");
             return;
         }
 
         String channelId = ensureChannel(context, channel);
-        boolean adhan = channel.optBoolean("adhan", false);
+        if (channelBlocked(context)) {
+            rememberError(context, "Prayer notification channel is disabled");
+            return;
+        }
         String body = item.optString("body", "");
 
         Intent open = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -220,14 +226,13 @@ final class PrayerAlarms {
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(openApp);
 
         // Before Android 8 there are no channels and the sound belongs to the notification.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            if (adhan) builder.setSound(adhanUri(context)).setDefaults(NotificationCompat.DEFAULT_VIBRATE);
-            else builder.setDefaults(NotificationCompat.DEFAULT_ALL);
+            builder.setDefaults(NotificationCompat.DEFAULT_ALL);
         }
 
         try {
@@ -248,32 +253,26 @@ final class PrayerAlarms {
         return NotificationManagerCompat.from(context).areNotificationsEnabled();
     }
 
-    private static Uri adhanUri(Context context) {
-        return Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/raw/" + ADHAN_SOUND);
+    private static boolean channelBlocked(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        NotificationChannel channel = manager == null ? null : manager.getNotificationChannel(CHANNEL_ID);
+        return channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE;
     }
 
-    /**
-     * Makes sure the channel exists and returns its id. Android fixes a
-     * channel's sound when it is created, which is why the adhan has a channel
-     * of its own; its name and description follow the app's language.
-     */
+    /** Users can select a local sound or silence the channel in Android settings. */
     static String ensureChannel(Context context, JSONObject channel) {
-        String id = channel == null ? "prayer-times" : channel.optString("id", "prayer-times");
+        String id = CHANNEL_ID;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || channel == null) return id;
 
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return id;
-        NotificationChannel created = new NotificationChannel(id, channel.optString("name", id), NotificationManager.IMPORTANCE_HIGH);
-        created.setDescription(channel.optString("description", ""));
-        created.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        boolean legacy = channel.optBoolean("adhan", false);
+        String name = legacy ? context.getString(R.string.widget_prayer_times_name) : channel.optString("name", id);
+        NotificationChannel created = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
+        if (!legacy) created.setDescription(channel.optString("description", ""));
+        created.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
         created.enableVibration(true);
-        if (channel.optBoolean("adhan", false)) {
-            AudioAttributes attributes = new AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                .build();
-            created.setSound(adhanUri(context), attributes);
-        }
         // For an existing channel this only refreshes the name and description.
         manager.createNotificationChannel(created);
         return id;
@@ -285,7 +284,7 @@ final class PrayerAlarms {
         preferences(context).edit().putString(KEY_LAST_ERROR, message).apply();
     }
 
-    static JSONObject status(Context context) throws JSONException {
+    static synchronized JSONObject status(Context context) throws JSONException {
         JSONObject status = new JSONObject();
         status.put("enabled", notificationsAllowed(context));
         status.put("exact", exactAllowed(context));
@@ -298,10 +297,13 @@ final class PrayerAlarms {
         long now = System.currentTimeMillis();
         int pending = 0;
         long next = 0;
+        Set<String> armed = preferences(context).getStringSet(KEY_ARMED, java.util.Collections.emptySet());
+        long updated = preferences(context).getLong(KEY_UPDATED, 0);
+        if (updated > 0) status.put("lastScheduled", updated);
         for (int index = 0; items != null && index < items.length(); index += 1) {
             JSONObject item = items.optJSONObject(index);
             long at = item == null ? 0 : item.optLong("at", 0);
-            if (at <= now) continue;
+            if (at <= now || !armed.contains(String.valueOf(item.optInt("id", 0)))) continue;
             pending += 1;
             if (next == 0 || at < next) next = at;
         }
@@ -314,17 +316,12 @@ final class PrayerAlarms {
         if (lastError != null) status.put("error", lastError);
 
         // The user can silence a single channel in the system settings.
-        JSONObject channel = schedule == null ? null : schedule.optJSONObject("channel");
-        boolean blocked = false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && channel != null) {
-            NotificationManager manager = context.getSystemService(NotificationManager.class);
-            NotificationChannel existing = manager == null ? null : manager.getNotificationChannel(channel.optString("id", ""));
-            blocked = existing != null && existing.getImportance() == NotificationManager.IMPORTANCE_NONE;
+        status.put("channelBlocked", channelBlocked(context));
+        // Being subject to ordinary Doze is different from being background restricted.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ActivityManager manager = context.getSystemService(ActivityManager.class);
+            if (manager != null) status.put("batteryRestricted", manager.isBackgroundRestricted());
         }
-        status.put("channelBlocked", blocked);
-
-        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        status.put("batteryRestricted", power != null && !power.isIgnoringBatteryOptimizations(context.getPackageName()));
         return status;
     }
 }

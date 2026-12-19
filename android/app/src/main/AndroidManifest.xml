@@ -16,29 +16,10 @@
     <!-- Haptic feedback for the adhkar counter. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!--
-        Prayer notifications, scheduled and shown by the app itself (see
-        .notifications): permission to show them, and to set the alarms again
-        after the phone restarts.
-
-        A prayer time has to be announced at its minute, so the app needs exact
-        alarms. On Android 13 and later USE_EXACT_ALARM grants that at install
-        time; without it Android 14 leaves exact alarms off and the user would
-        have to find the "Alarms & reminders" switch in the system settings.
-        SCHEDULE_EXACT_ALARM is then only needed on Android 12, hence the
-        version limit.
-    -->
+    <!-- Optional user-granted exact scheduling. Fall back to inexact alarms. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
-    <!--
-        Lets the user allow the app to run in the background from a single
-        system prompt. Some phones otherwise drop a closed app's alarms.
-    -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!--
         Listening to a recitation with the app in the background: a media
@@ -57,6 +38,7 @@
     <!-- allowBackup is off: bookmarks, progress and location stay on the device. -->
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -87,6 +69,9 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
@@ -100,7 +85,7 @@
         <!-- Home screen widgets. They display the schedule the app hands over. -->
         <receiver
             android:name=".widgets.NextPrayerWidget"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_next_prayer_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -112,7 +97,7 @@
 
         <receiver
             android:name=".widgets.PrayerTimesWidget"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_prayer_times_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -120,6 +105,66 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_prayer_times_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Hijri"
+            android:exported="false"
+            android:label="@string/widget_hijri_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hijri_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Portion"
+            android:exported="false"
+            android:label="@string/widget_portion_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_portion_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Khatma"
+            android:exported="false"
+            android:label="@string/widget_khatma_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_khatma_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Quran"
+            android:exported="false"
+            android:label="@string/widget_quran_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quran_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Morning"
+            android:exported="false"
+            android:label="@string/widget_morning_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_morning_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LibraryWidgets$Evening"
+            android:exported="false"
+            android:label="@string/widget_evening_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_evening_info" />
         </receiver>
 
         <provider

@@ -72,7 +72,14 @@ describe('widget schedule', () => {
     expect(payload.days[29]!.date).toBe('2026-11-03');
 
     for (const day of payload.days) {
-      expect(day.prayers.map((prayer) => prayer.id)).toEqual(['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha']);
+      expect(day.prayers.map((prayer) => prayer.id)).toEqual([
+        'fajr',
+        'sunrise',
+        'dhuhr',
+        'asr',
+        'maghrib',
+        'isha',
+      ]);
       const instants = day.prayers.map((prayer) => prayer.at);
       expect([...instants].sort((a, b) => a - b)).toEqual(instants);
       expect(day.prayers.every((prayer) => /\d:\d\d/.test(prayer.time))).toBe(true);
@@ -83,20 +90,30 @@ describe('widget schedule', () => {
   });
 
   it('is written in the app language', () => {
-    const payload = buildWidgetPayload({ ...base, i18n: createI18n('ar'), location: cairo, locationLabel: 'القاهرة' });
+    const payload = buildWidgetPayload({
+      ...base,
+      i18n: createI18n('ar'),
+      location: cairo,
+      locationLabel: 'القاهرة',
+    });
     expect(payload.rtl).toBe(true);
     expect(payload.labels.nextPrayer).toBe('الصلاة القادمة');
     expect(payload.labels.remaining).toBe('الوقت المتبقي');
     expect(payload.days[0]!.prayers[0]!.name).toBe('الفجر');
   });
 
-  it('shows Jumu’ah in place of Dhuhr on Fridays', () => {
-    const payload = buildWidgetPayload({ ...base, i18n: createI18n('ar'), location: cairo, locationLabel: 'القاهرة' });
+  it('keeps Dhuhr independent from Friday congregational times', () => {
+    const payload = buildWidgetPayload({
+      ...base,
+      i18n: createI18n('ar'),
+      location: cairo,
+      locationLabel: 'القاهرة',
+    });
     const midday = (date: string) => payload.days.find((day) => day.date === date)!.prayers[2]!.name;
     expect(midday('2026-10-08')).toBe('الظهر');
-    expect(midday('2026-10-09')).toBe('الجمعة');
+    expect(midday('2026-10-09')).toBe('الظهر');
     expect(midday('2026-10-10')).toBe('الظهر');
-    expect(payload.days.filter((day) => day.prayers[2]!.name === 'الجمعة')).toHaveLength(4);
+    expect(payload.days.filter((day) => day.prayers[2]!.name === 'الجمعة')).toHaveLength(0);
   });
 });
 
@@ -107,7 +124,9 @@ describe('tafsir', () => {
     const empty: string[] = [];
     for (const surah of surahs) {
       for (const language of ['ar', 'en'] as const) {
-        const text = JSON.parse(readFileSync(`public/data/tafsir/${language}/${surah.id}.json`, 'utf8')) as unknown[];
+        const text = JSON.parse(
+          readFileSync(`public/data/tafsir/${language}/${surah.id}.json`, 'utf8'),
+        ) as unknown[];
         expect(text, `${language} ${surah.id}`).toHaveLength(surah.ayahs);
         text.forEach((ayah, index) => {
           expect(typeof ayah, `${language} ${surah.id}:${index + 1}`).toBe('string');

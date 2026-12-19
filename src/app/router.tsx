@@ -5,6 +5,9 @@ import { LoadingState } from '@/components/states';
 import { useSettings } from '@/stores/settings';
 
 // Each screen is its own chunk, so opening the app only loads Home.
+const InfoPage = lazy(() => import('@/pages/InfoPage'));
+const KhatmaPage = lazy(() => import('@/pages/KhatmaPage'));
+const MyDayPage = lazy(() => import('@/pages/MyDayPage'));
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const PrayerTimesPage = lazy(() => import('@/pages/PrayerTimesPage'));
 const QuranPage = lazy(() => import('@/pages/QuranPage'));
@@ -54,6 +57,10 @@ export const router = createHashRouter([
       { path: 'qiblah', element: <QiblahPage /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'khatma', element: <KhatmaPage /> },
+      { path: 'day', element: <MyDayPage /> },
+      { path: 'ramadan', element: <PrayerTimesPage ramadan /> },
+      ...['about', 'whats-new', 'trust'].map((path) => ({ path, element: <InfoPage /> })),
       { path: 'more', element: <MorePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

@@ -1,4 +1,5 @@
 import type { I18n } from '@/i18n';
+import { desktopNotifications } from '@/desktop/notifications';
 import { isNative } from '../platform';
 import { nativeNotifications } from './native';
 import type { NotificationBackend, NotificationOptions } from './types';
@@ -12,7 +13,12 @@ export type {
   ScheduledNotification,
 } from './types';
 
-export const notifications: NotificationBackend = isNative ? nativeNotifications : webNotifications;
+export const notifications: NotificationBackend =
+  typeof window !== 'undefined' && window.alMuslimDesktop
+    ? desktopNotifications
+    : isNative
+      ? nativeNotifications
+      : webNotifications;
 
 const scheduleListeners = new Set<() => void>();
 

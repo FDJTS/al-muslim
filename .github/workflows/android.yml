@@ -1,22 +1,11 @@
-name: Android
+name: Android and release candidates
 
-# Builds the Android app on every push that touches it and uploads the APK.
-# Pushing a version tag (for example v2.0.0) also publishes a GitHub release.
 on:
   push:
     branches: ['**']
     tags: ['v*']
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'android/**'
-      - 'scripts/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'capacitor.config.ts'
-      - 'vite.config.ts'
-      - '.github/workflows/android.yml'
+  pull_request:
+    paths: ['android/**', 'src/**', 'public/**', 'package*.json', 'scripts/**', 'index.html', 'capacitor.config.ts', 'vite.config.ts', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,164 +13,310 @@ permissions:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
-  # SHA-256 of the certificate that releases are signed with (CN=Zyad Mohamed).
-  # It is public. A release build signed with any other key is rejected.
-  RELEASE_CERTIFICATE_SHA256: ee546b4be0ffed2fc2b1f102e2d17d38d54bc203c8df0a93dad94c6e431a22a0
+  REVIEW: ${{ github.event_name == 'push' && github.ref == 'refs/heads/development/v3.0.0-rc.1' }}
+  RELEASE_TAG: ${{ github.ref == 'refs/heads/development/v3.0.0-rc.1' && 'v3.0.0-rc.1' || github.ref_name }}
 
 jobs:
+  checks:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development/v3.0.0-rc.1'
+    uses: ./.github/workflows/ci.yml
+
+  desktop:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development/v3.0.0-rc.1'
+    uses: ./.github/workflows/desktop.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
   apk:
-    name: Build APK
-    runs-on: ubuntu-latest
+    name: Build and test without signing keys
+    runs-on: ubuntu-24.04
     env:
-      # Optional. With these repository secrets the release build is signed
-      # with the developer's own key, so every build installs over the one
-      # before it. Without them (a fork, say) it is left unsigned and only the
-      # debug APK is uploaded. See the README.
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Build the web app and copy it into the Android project
-        run: npm run android:sync
-
-      - uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      # The release build is assembled on every push, so that a problem that
-      # only shows there is caught here and not when a version is tagged.
-      - name: Assemble the debug and release APKs
+          java-version: '21.0.13'
+      - name: Verify wrapper and tag
+        run: |
+          echo '7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          if [[ "$GITHUB_REF_TYPE" == tag || "$REVIEW" == true ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+            test "$RELEASE_TAG" = "v$(node -p 'require("./package.json").version')"
+            test -s "release-notes/$RELEASE_TAG.md"
+          fi
+      - run: npm ci
+      - run: node scripts/build-notices.mjs --check
+      - run: npm run check
+      - run: npm run android:sync
+      - name: Clean Gradle build
         working-directory: android
         run: |
           chmod +x gradlew
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          fi
-          ./gradlew assembleDebug assembleRelease --no-daemon
-
-      - name: Check that the release APK is signed with the developer's key
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
-        run: |
-          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
-          certificates="$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)"
-          echo "$certificates"
-          if ! echo "$certificates" | grep -qi "SHA-256 digest: $RELEASE_CERTIFICATE_SHA256"; then
-            echo "::error::The release APK is not signed with the expected certificate"
-            exit 1
-          fi
-
-      # Prayer notifications and background recitation depend on these, so
-      # check what the finished APK really declares.
-      - name: Check the permissions the APK declares
+          ./gradlew clean :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease :app:assembleFdroid --no-daemon
+      - name: Run Android WebView and RemoteViews tests on a fresh emulator
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || env.REVIEW == 'true'
+        run: bash scripts/android-emulator.sh smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || env.REVIEW == 'true'
+        with:
+          name: android-screenshots
+          path: android/app/build/screenshots/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-junit
+          path: android/app/build/reports/tests/
+          retention-days: 14
+      - name: Inspect the actual manifest and resources for every APK
+        shell: bash
         run: |
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
-          permissions="$("$aapt2" dump permissions android/app/build/outputs/apk/debug/app-debug.apk)"
-          echo "$permissions"
-          for name in INTERNET POST_NOTIFICATIONS USE_EXACT_ALARM RECEIVE_BOOT_COMPLETED FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
-            if ! echo "$permissions" | grep -q "android.permission.$name"; then
-              echo "::error::The APK does not declare android.permission.$name"
+          for apk in android/app/build/outputs/apk/*/*.apk; do
+            permissions="$("$aapt2" dump permissions "$apk")"
+            for name in INTERNET POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED FOREGROUND_SERVICE_MEDIA_PLAYBACK; do
+              grep -q "android.permission.$name" <<< "$permissions"
+            done
+            if grep -Eq 'USE_EXACT_ALARM|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|REQUEST_INSTALL_PACKAGES|AD_ID' <<< "$permissions"; then
+              echo "::error::Unexpected permission in $apk"
               exit 1
             fi
+            files="$(unzip -Z1 "$apk")"
+            if grep -Fi 'adhan.mp3' <<< "$files"; then exit 1; fi
           done
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: al-muslim-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
-          retention-days: 30
-
-      # Signed with the developer's key: installs over any earlier signed build.
-      - uses: actions/upload-artifact@v4
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: al-muslim-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 30
+          name: al-muslim-fdroid-unsigned
+          path: android/app/build/outputs/apk/fdroid/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prepare unsigned inputs for separate signing job
+        if: github.ref_type == 'tag' || env.REVIEW == 'true'
+        run: |
+          mkdir unsigned
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk unsigned/input.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab unsigned/input.aab
+          cp "release-notes/$RELEASE_TAG.md" unsigned/notes.md
+          npm sbom --sbom-format=cyclonedx --package-lock-only --omit=dev > unsigned/npm.cdx.json
+          (cd unsigned && sha256sum -- input.apk input.aab notes.md npm.cdx.json > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' || env.REVIEW == 'true'
+        with:
+          name: unsigned-release
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 1
 
-  release:
-    name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+  sign:
+    if: >-
+      github.repository == 'fut0r/al-muslim' && github.actor == 'fut0r' && github.triggering_actor == 'fut0r' &&
+      ((github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')) ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/development/v3.0.0-rc.1'))
     needs: apk
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    environment: android-signing
     permissions:
-      contents: write
-    env:
-      # Optional. With these repository secrets the release APK is signed with
-      # your own key, so later versions install as updates. Without them a
-      # debug-signed APK is published instead. See the README.
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Build the web app and copy it into the Android project
-        run: npm run android:sync
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build the APK
-        working-directory: android
+          java-version: '21.0.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-release
+          path: unsigned
+      - name: Check immutable inputs before loading any signing secret
         run: |
-          chmod +x gradlew
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-            ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/al-muslim-$GITHUB_REF_NAME.apk"
-          else
-            ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/al-muslim-$GITHUB_REF_NAME-debug.apk"
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            test "$GITHUB_REF" = refs/heads/development/v3.0.0-rc.1
+            test "$RELEASE_TAG" = v3.0.0-rc.1
           fi
-
-      - name: Check that the release APK is signed with the developer's key
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+          (cd unsigned && sha256sum --check --strict SHA256SUMS)
+          aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          package="$("$aapt2" dump badging unsigned/input.apk | sed -n '1p')"
+          grep -F "package: name='io.github.fut0r.almuslim'" <<< "$package"
+          grep -F "versionName='${RELEASE_TAG#v}'" <<< "$package"
+          if [[ "$RELEASE_TAG" == v3.0.0-rc.1 ]]; then
+            grep -F "versionCode='3000001'" <<< "$package"
+          fi
+      - name: Sign APK and app bundle with the original release key only
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED: ee546b4be0ffed2fc2b1f102e2d17d38d54bc203c8df0a93dad94c6e431a22a0
         run: |
+          set -eu
+          : "${ANDROID_KEYSTORE_BASE64:?Signing key required}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
+          key="$RUNNER_TEMP/release.jks"
+          trap 'rm -f -- "$key"' EXIT
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key"
+          mkdir release
+          base="release/al-muslim-$RELEASE_TAG"
           apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
-          certificates="$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)"
-          echo "$certificates"
-          if ! echo "$certificates" | grep -qi "SHA-256 digest: $RELEASE_CERTIFICATE_SHA256"; then
-            echo "::error::The release APK is not signed with the expected certificate"
-            exit 1
-          fi
+          "$apksigner" sign --ks "$key" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$base.apk" unsigned/input.apk
+          cert="$("$apksigner" verify --print-certs "$base.apk")"
+          grep -Fxi "Signer #1 certificate SHA-256 digest: $EXPECTED" <<< "$cert"
+          jarsigner -keystore "$key" -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD \
+            -signedjar "$base.aab" unsigned/input.aab "$ANDROID_KEY_ALIAS"
+          jarsigner -verify "$base.aab"
+          fingerprint="$(keytool -J-Duser.language=en -printcert -jarfile "$base.aab" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr A-F a-f)"
+          test "$fingerprint" = "$EXPECTED"
+          cp unsigned/npm.cdx.json "$base.npm.cdx.json"
+          cd release
+          sha256sum -- al-muslim-* > SHA256SUMS
+      - name: Attest release files
+        if: github.event.repository.private == false || vars.ENABLE_ATTESTATIONS == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: al-muslim-android-signed
+          path: release/
+          if-no-files-found: error
 
-      - name: Create the GitHub release
+  upgrade:
+    name: Upgrade the published 2.1.0 APK in place
+    needs: sign
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: al-muslim-android-signed
+          path: release
+      - name: Verify predecessor and perform an Android package upgrade
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$RUNNER_TEMP/v2.apk" \
+            https://github.com/fut0r/al-muslim/releases/download/v2.1.0/al-muslim-v2.1.0.apk
+          echo "14bdba28e313d9b7b758d8a8fceaaff4c0c6115d47aa1d4793fd3cffd31622df  $RUNNER_TEMP/v2.apk" | sha256sum --check
+          bash scripts/android-emulator.sh upgrade
+
+  candidate:
+    name: Assemble v3.0.0-rc.1 for the owner
+    needs: [checks, desktop, upgrade]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development/v3.0.0-rc.1'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: al-muslim-android-signed
+          path: android
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: desktop
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-release
+          path: source
+      - name: Verify every input and include only reviewed formats
+        shell: bash
+        run: |
+          test "$RELEASE_TAG" = v3.0.0-rc.1
+          (cd android && sha256sum --check --strict SHA256SUMS)
+          (cd source && sha256sum --check --strict SHA256SUMS)
+          for host in Windows macOS Linux; do
+            (cd desktop && sha256sum --check --strict "SHA256SUMS-$host")
+          done
+          mkdir -p draft/release
+          prefix="Al-Muslim-${RELEASE_TAG#v}"
+          files=(
+            "android/al-muslim-$RELEASE_TAG".{apk,aab,npm.cdx.json}
+            "desktop/$prefix-win-x64.exe"
+            "desktop/$prefix-linux-x64".{AppImage,deb,rpm}
+            "desktop/$prefix-mac-"{arm64,x64}.{dmg,zip}
+            desktop/desktop-{Windows,macOS,Linux}.npm.cdx.json
+          )
+          for file in "${files[@]}"; do
+            test -s "$file" && test ! -L "$file" || exit 1
+            cp -- "$file" draft/release/
+          done
+          for sbom in draft/release/*.cdx.json; do
+            jq -e --arg version "${RELEASE_TAG#v}" '.bomFormat == "CycloneDX" and .metadata.component.version == $version and (.components | length > 0)' "$sbom" >/dev/null
+          done
+          (cd draft/release && sha256sum -- * > SHA256SUMS && sha256sum --check --strict SHA256SUMS)
+          {
+            printf '%s\n' '> مراجعة داخلية فقط. حزم سطح المكتب دون توقيع توزيع معتمد. وُقّعت ملفات Android بمفتاح الإصدار الأصلي.' '>' \
+              '> Internal review only. Desktop packages have no trusted distribution signatures. Android packages use the original signing certificate.' ''
+            cat source/notes.md
+            printf '\n\nBuild commit `%s`\n' "$GITHUB_SHA"
+          } > draft/notes.md
+      - name: Attest the candidate files
+        if: github.event.repository.private == false || vars.ENABLE_ATTESTATIONS == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: draft/release/*
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: al-muslim-v3.0.0-rc.1-draft
+          path: draft/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create a draft for human review
+    if: github.ref_type == 'tag'
+    needs: upgrade
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: al-muslim-android-signed
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-release
+          path: unsigned
+      - name: Draft only
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="release-notes/$GITHUB_REF_NAME.md"
-          if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/al-muslim-*.apk --title "Al-Muslim $GITHUB_REF_NAME" --notes-file "$notes"
-          else
-            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/al-muslim-*.apk --title "Al-Muslim $GITHUB_REF_NAME" --generate-notes
-          fi
+          (cd release && sha256sum --check SHA256SUMS)
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --draft "${options[@]}" --title "Al-Muslim $GITHUB_REF_NAME" --notes-file unsigned/notes.md

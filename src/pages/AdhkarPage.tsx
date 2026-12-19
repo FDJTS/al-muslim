@@ -1,84 +1,116 @@
-import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
-import BedtimeOutlined from '@mui/icons-material/BedtimeOutlined';
-import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
-import MosqueOutlined from '@mui/icons-material/MosqueOutlined';
-import WbSunnyOutlined from '@mui/icons-material/WbSunnyOutlined';
-import WbTwilightOutlined from '@mui/icons-material/WbTwilightOutlined';
-import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Divider from '@mui/material/Divider';
-import LinearProgress from '@mui/material/LinearProgress';
-import Typography from '@mui/material/Typography';
-import { Fragment, type ReactNode } from 'react';
+import styles from './Daily.module.css';
+import { Sunrise, Sunset, Moon, Sun, Leaf } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { AppHeader } from '@/components/AppHeader';
-import { Directional } from '@/components/icons';
-import { PageContent, Surface } from '@/components/Page';
-import { ADHKAR, ADHKAR_CATEGORY_IDS, type AdhkarCategoryId } from '@/data/adhkar';
+import { ADHKAR, ADHKAR_CATEGORY_IDS } from '@/data/adhkar';
 import { useAdhkarDay } from '@/hooks/useAdhkarDay';
-import { usePageTitle } from '@/hooks/useDeviceFeatures';
 import { useI18n } from '@/i18n';
-import { useAdhkarProgress } from '@/stores/adhkar';
-
-const ADHKAR_ICONS: Record<AdhkarCategoryId, ReactNode> = {
-  morning: <WbSunnyOutlined />,
-  evening: <WbTwilightOutlined />,
-  sleep: <BedtimeOutlined />,
-  afterPrayer: <MosqueOutlined />,
-  general: <AutoAwesomeOutlined />,
-};
-
+import { useAdhkarProgress, setDhikrCount } from '@/stores/adhkar';
+import { useSettings } from '@/stores/settings';
+import { useJournal } from '@/stores/journal';
+import { haptic } from '@/services/haptics';
+import { normalizeArabic } from '@/domain/quran/search';
+import { Page, useCopy } from '@/components/Page';
 export default function AdhkarPage() {
-  const { t } = useI18n();
-  const progress = useAdhkarProgress(useAdhkarDay());
-  usePageTitle(t('adhkar.title'), t('app.name'));
-
+  const {
+      t,
+      dictionary: { adhkar },
+    } = useI18n(),
+    c = useCopy(),
+    day = useAdhkarDay(),
+    { counts } = useAdhkarProgress(day),
+    { favorites } = useJournal();
+  const [q, set] = useState(''),
+    [saved, filter] = useState(false);
+  const { haptics } = useSettings();
+  const matches = ADHKAR_CATEGORY_IDS.flatMap((id) =>
+    ADHKAR[id].items
+      .filter(
+        (item) =>
+          (!saved || favorites.includes(item.id)) &&
+          normalizeArabic(
+            [item.text, item.translation, item.quran?.title.ar, item.quran?.title.en].join(' ').toLowerCase(),
+          ).includes(normalizeArabic(q.toLowerCase())),
+      )
+      .map((item) => ({ id, item })),
+  );
+  const icons = { morning: Sunrise, evening: Sunset, sleep: Moon, afterPrayer: Sun, general: Leaf };
+  const count = counts.tasbih ?? 0;
   return (
-    <>
-      <AppHeader title={t('adhkar.title')} />
-      <PageContent>
-        <Surface>
-          {ADHKAR_CATEGORY_IDS.map((id, index) => {
-            const items = ADHKAR[id].items;
-            const done = items.filter((item) => (progress.counts[item.id] ?? 0) >= item.count).length;
-            const complete = done === items.length;
-            return (
-              <Fragment key={id}>
-                {index > 0 && <Divider />}
-                <ButtonBase
-                  component={Link}
-                  to={`/adhkar/${id}`}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', px: 2, py: 1.75, textAlign: 'start' }}
-                >
-                  <Box aria-hidden sx={{ display: 'flex', color: 'primary.main' }}>
-                    {ADHKAR_ICONS[id]}
-                  </Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle1" component="span" sx={{ display: 'block' }}>
-                      {t(`adhkar.categories.${id}`)}
-                    </Typography>
-                    <Typography variant="body2" color="textSecondary" component="span" sx={{ display: 'block' }}>
-                      {t(`adhkar.categoryHints.${id}`)}
-                    </Typography>
-                    <LinearProgress variant="determinate" value={(done / items.length) * 100} aria-hidden sx={{ mt: 1.25, mb: 0.75 }} />
-                    <Typography variant="caption" color="textSecondary" component="span" sx={{ display: 'block' }}>
-                      {complete ? t('adhkar.allDone') : t('adhkar.completedOf', { done, total: items.length })}
-                    </Typography>
-                  </Box>
-                  <Box aria-hidden sx={{ display: 'flex', color: 'text.disabled' }}>
-                    <Directional>
-                      <ChevronRightOutlined />
-                    </Directional>
-                  </Box>
-                </ButtonBase>
-              </Fragment>
-            );
-          })}
-        </Surface>
-        <Typography variant="body2" color="textSecondary">
-          {t('adhkar.dailyReset')}
-        </Typography>
-      </PageContent>
-    </>
+    <Page
+      title={adhkar.title}
+      actions={
+        <button aria-pressed={saved} onClick={() => filter(!saved)}>
+          {c('Favorites', 'المفضلة')}
+        </button>
+      }
+    >
+      <div className={styles.spread}>
+        <div className="stack">
+          <input
+            type="search"
+            aria-label={t('common.search')}
+            placeholder={t('common.search')}
+            value={q}
+            onChange={(e) => set(e.target.value)}
+          />
+          <div className={'panel ' + styles.collections}>
+            {saved || q.trim() ? (
+              matches.length ? (
+                matches.map(({ id, item }) => (
+                  <Link
+                    className="item"
+                    key={item.id}
+                    to={'/adhkar/' + id + '?item=' + item.id}
+                    style={{ display: 'block' }}
+                    dir="auto"
+                  >
+                    {item.text || item.quran?.title.ar}
+                  </Link>
+                ))
+              ) : (
+                <p>{c('No matching entries', 'لا توجد نتائج')}</p>
+              )
+            ) : (
+              ADHKAR_CATEGORY_IDS.map((id) => {
+                const Icon = icons[id],
+                  items = ADHKAR[id].items,
+                  done = items.filter((a) => (counts[a.id] ?? 0) >= a.count).length;
+                return (
+                  <Link className="item" key={id} to={'/adhkar/' + id}>
+                    <Icon />
+                    <span className="title">
+                      {adhkar.categories[id]}
+                      <small>{adhkar.categoryHints[id]}</small>
+                    </span>
+                    <span>
+                      {done} / {items.length}
+                      <progress aria-label={adhkar.categories[id]} max={items.length} value={done} />
+                    </span>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        </div>
+        <section className={'panel ' + styles.counter}>
+          <h2>{c('Tasbih counter', 'السبحة')}</h2>
+          <button
+            className="primary"
+            onClick={() => {
+              if (haptics) haptic('tap');
+              setDhikrCount(day, 'tasbih', count + 1);
+            }}
+          >
+            <strong>{count}</strong>
+            {t('adhkar.count')}
+          </button>
+          <button disabled={!count} onClick={() => setDhikrCount(day, 'tasbih', 0)}>
+            {t('common.reset')}
+          </button>
+          <small>{adhkar.dailyReset}</small>
+        </section>
+      </div>
+    </Page>
   );
 }

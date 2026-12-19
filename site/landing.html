@@ -1,0 +1,130 @@
+<section class="intro">
+ <div class="wrap hero">
+  <div class="introduction">
+    <a class="edition" href="#changes">{{t.hero.eyebrow}} <bdi dir="ltr">v{{version}}</bdi>{{icon.ArrowRight}}</a>
+    <h1>{{t.hero.title}} <span>{{t.hero.subtitle}}</span></h1>
+    <p class="lead">{{t.hero.body}}</p>
+    <div class="actions">
+      <a class="primary" href="{{app}}">{{icon.Globe}}{{t.hero.web}}</a>
+      <a href="{{downloads}}">{{icon.Download}}{{t.nav.install}}</a>
+    </div>
+    <p class="fine">{{t.hero.note}}</p>
+  </div>
+  <div class="preview">{{preview}}</div>
+ </div>
+</section>
+{{gallery}}
+<section class="paper" id="features">
+  <div class="wrap block">
+    <p class="label">{{t.features.intro}}</p>
+    <h2>{{t.features.title}}</h2>
+    <article class="story">
+      <img class="illustration" src="{{root}}assets/qiblah.svg" alt="" width="320" height="200" loading="lazy">
+      <div>
+        <h3>{{t.features.prayer}}</h3>
+        <p>{{t.features.prayerBody}}</p>
+      </div>
+      <div>
+        <h3>{{t.features.travel}}</h3>
+        <p>{{t.features.travelBody}}</p>
+      </div>
+    </article>
+    <article class="story">
+      <img class="illustration" src="{{root}}assets/quran.svg" alt="" width="320" height="200" loading="lazy">
+      <div>
+        <h3>{{t.features.quran}}</h3>
+        <p>{{t.features.quranBody}}</p>
+      </div>
+      <div>
+        <h3>{{t.features.audio}}</h3>
+        <p>{{t.features.audioBody}}</p>
+      </div>
+    </article>
+    <article class="story">
+      <img class="illustration" src="{{root}}assets/adhkar.svg" alt="" width="320" height="200" loading="lazy">
+      <div>
+        <h3>{{t.features.adhkar}}</h3>
+        <p>{{t.features.adhkarBody}}</p>
+      </div>
+      <div>
+        <h3>{{t.features.hijri}}</h3>
+        <p>{{t.features.hijriBody}}</p>
+      </div>
+    </article>
+    <article class="story">
+      <img class="illustration" src="{{root}}assets/ramadan.svg" alt="" width="320" height="200" loading="lazy">
+      <div>
+        <h3>{{t.features.khatma}}</h3>
+        <p>{{t.features.khatmaBody}}</p>
+      </div>
+      <div>
+        <h3>{{t.features.ramadan}}</h3>
+        <p>{{t.features.ramadanBody}}</p>
+      </div>
+    </article>
+  </div>
+</section>
+<section id="privacy" class="privacy">
+  <div class="wrap block split">
+    <div>
+      <p class="label">{{t.privacy.label}}</p>
+      <h2>{{t.privacy.title}}</h2>
+    </div>
+    <div>
+      <p>{{t.privacy.local}}</p>
+      <p>{{t.privacy.network}}</p>
+      <h3>{{t.privacy.sources}}</h3>
+      <p>{{t.privacy.sourcesBody}}</p>
+      <div class="sources">
+        <a href="https://tanzil.net/">{{t.privacy.tanzil}}</a>
+        <a href="https://tafsir.net/">{{t.privacy.tafsir}}</a>
+        <a href="https://www.mp3quran.net/">{{t.privacy.audio}}</a>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="wrap block split" id="guide">
+  <h2>{{t.guide.title}}</h2>
+  <div>
+    <h3>{{t.guide.start}}</h3>
+    <p>{{t.guide.body}}</p>
+    <div class="sources">
+      <a href="{{root}}assets/platforms.txt" hreflang="en">{{t.guide.support}}</a>
+      <a href="{{root}}assets/sources.txt" hreflang="en">{{t.guide.sources}}</a>
+    </div>
+    <h3>{{t.guide.backup}}</h3>
+    <p>{{t.guide.backupBody}}</p>
+    <h3>{{t.guide.source}}</h3>
+    <p>{{t.guide.sourceBody}}</p>
+    <a class="text" href="{{repo}}">{{t.guide.repo}}{{icon.ExternalLink}}</a>
+  </div>
+</section>
+<section class="wrap block split" id="faq">
+  <h2>{{t.faq.title}}</h2>
+  <div class="questions">
+    <details><summary>{{t.faq.offline}}</summary><p>{{t.faq.offlineBody}}</p></details>
+    <details><summary>{{t.faq.alerts}}</summary><p>{{t.faq.alertsBody}}</p></details>
+    <details><summary>{{t.faq.widget}}</summary><p>{{t.faq.widgetBody}}</p></details>
+    <details><summary>{{t.faq.city}}</summary><p>{{t.faq.cityBody}}</p></details>
+  </div>
+</section>
+<section class="paper" id="get">
+  <div class="wrap block split">
+    <div>
+      <p class="label">{{t.nav.install}}</p>
+      <h2>{{t.get.title}}</h2>
+      <div class="actions">
+        <a class="primary" href="{{app}}">{{icon.Globe}}{{t.hero.web}}</a>
+        <a href="{{downloads}}">{{icon.Download}}{{t.get.link}}</a>
+      </div>
+    </div>
+    <div id="changes">
+      <h3>{{t.get.changes}}</h3>
+      <p>{{t.get.changesBody}}</p>
+      <div class="sources">
+        <a href="{{root}}assets/whats-new.txt">{{t.get.allChanges}} <bdi dir="ltr">v{{version}}</bdi></a>
+        <a href="{{repo}}/releases">{{t.get.releases}}{{icon.ExternalLink}}</a>
+      </div>
+    </div>
+  </div>
+</section>

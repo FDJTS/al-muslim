@@ -1,0 +1,171 @@
+.plan,
+.empty {
+  display: grid;
+  gap: 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  border-radius: var(--radius);
+  grid-template-columns: minmax(0, 1fr);
+}
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  padding-block: 3rem;
+}
+.empty p {
+  max-width: 46ch;
+  margin-block: 0.5rem 1rem;
+  color: var(--sub);
+}
+.empty img {
+  max-width: 50%;
+  height: auto;
+}
+.empty:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+.heading,
+.portion,
+.meta,
+.filters,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.heading,
+.portion,
+.meta {
+  justify-content: space-between;
+}
+.heading > div {
+  flex: 1 1 10rem;
+}
+.heading h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.heading small {
+  margin-block-start: 0.3rem;
+}
+.filters {
+  border-block-end: 1px solid var(--line);
+}
+.filters button {
+  background: none;
+  border: none;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  color: var(--sub);
+  padding: 0.55rem 0.7rem;
+}
+.filters button[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: none;
+  font-weight: 600;
+}
+.meter {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.93rem;
+  color: var(--sub);
+}
+.meter progress {
+  block-size: 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+.goal {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1 1 12rem;
+}
+.goal strong {
+  font-size: clamp(1.12rem, 2vw, 1.4rem);
+  font-weight: 500;
+}
+.eyebrow {
+  color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.portion {
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+.actions {
+  gap: 0.5rem;
+}
+.meta {
+  font-size: 0.9rem;
+  color: var(--sub);
+}
+.meta:empty {
+  display: none;
+}
+.form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.form label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.93rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+.form input,
+.form select {
+  width: 100%;
+}
+.note {
+  background: var(--wash);
+  color: var(--primary);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+}
+.note small {
+  color: inherit;
+  line-height: 1.55;
+  font-size: 0.9rem;
+}
+@media (max-width: 700px) {
+  .empty {
+    flex-direction: column;
+    text-align: center;
+    padding-block: 1.5rem;
+  }
+  .empty img {
+    width: 9rem;
+  }
+  .plan {
+    gap: 0.75rem;
+  }
+  .heading {
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
+  .heading button {
+    padding-inline: 0.25rem;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+    width: 100%;
+  }
+  .actions > a,
+  .actions > button {
+    padding-inline: 0.45rem;
+  }
+}

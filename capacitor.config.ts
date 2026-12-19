@@ -4,6 +4,7 @@ const config: CapacitorConfig = {
   appId: 'io.github.fut0r.almuslim',
   appName: 'Al-Muslim',
   webDir: 'dist',
+  loggingBehavior: 'none',
   android: {
     // The app talks to no server; plain HTTP is never needed.
     allowMixedContent: false,

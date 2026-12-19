@@ -1,23 +1,13 @@
-// Copies files that the Android app needs as native resources.
-//
-// The adhan is committed once, in public/audio, and used by the web app from
-// there. Android can only use a notification sound that is a raw resource, so
-// it is copied into the Android project before each native build.
-//
-//   npm run android:sync   (runs this, then `cap sync android`)
+// v2 generated a second copy of a recording with no redistribution grant.
+// Remove only that exact generated file. Refuse to package unknown replacements.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const source = join(root, 'public', 'audio', 'adhan.mp3');
-const target = join(root, 'android', 'app', 'src', 'main', 'res', 'raw', 'adhan.mp3');
-
-if (!existsSync(source)) {
-  console.error('✗ public/audio/adhan.mp3 is missing');
-  process.exit(1);
+const generated = new URL('../android/app/src/main/res/raw/adhan.mp3', import.meta.url);
+const oldDigest = 'c9ae6f1f750a5f6c7248e64ba9364ce327d3fe2671a4aec6043b1fc4c8f37db2';
+if (existsSync(generated) && createHash('sha256').update(readFileSync(generated)).digest('hex') === oldDigest) {
+  unlinkSync(generated);
 }
-mkdirSync(dirname(target), { recursive: true });
-copyFileSync(source, target);
-console.log('✓ adhan copied to the Android raw resources');
+if (existsSync(generated) || existsSync(new URL('../dist/audio/adhan.mp3', import.meta.url))) {
+  throw new Error('Do not package adhan.mp3 without redistribution clearance. Check the web build and Android raw resources.');
+}

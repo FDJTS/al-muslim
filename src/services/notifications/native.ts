@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type {
   NotificationBackend,
   NotificationOptions,
@@ -7,33 +7,30 @@ import type {
   ScheduledNotification,
 } from './types';
 
-// Android fixes a channel's sound when it is first created, so each sound has
-// its own channel. Bump the suffix if the adhan recording is ever replaced.
+const ios = Capacitor.getPlatform() === 'ios';
 const DEFAULT_CHANNEL = 'prayer-times';
-const ADHAN_CHANNEL = 'prayer-adhan-v1';
 
 interface Channel {
   id: string;
   name: string;
   description: string;
-  /** Plays the adhan bundled in the app (res/raw/adhan) instead of the device's sound. */
-  adhan: boolean;
 }
 
-/** As reported by android/.../notifications/PrayerNotificationsPlugin.java. */
+/** Shared by the Android and iOS local notification bridges. */
 interface NativeState {
   permission: 'granted' | 'denied' | 'prompt';
   enabled: boolean;
-  exact: boolean;
-  sdk: number;
-  release: string;
-  device: string;
+  exact?: boolean;
+  sdk?: number;
+  release?: string;
+  device?: string;
   pending: number;
   next?: number;
   lastShown?: number;
+  lastScheduled?: number;
   error?: string;
-  channelBlocked: boolean;
-  batteryRestricted: boolean;
+  channelBlocked?: boolean;
+  batteryRestricted?: boolean;
 }
 
 interface PrayerNotificationsPlugin {
@@ -42,7 +39,7 @@ interface PrayerNotificationsPlugin {
   schedule(options: {
     channel: Channel;
     items: { id: number; at: number; title: string; body: string }[];
-  }): Promise<{ scheduled: number; exact: boolean }>;
+  }): Promise<{ scheduled: number; exact?: boolean }>;
   cancel(): Promise<void>;
   test(options: { channel: Channel; title: string; body: string }): Promise<void>;
   openSettings(): Promise<void>;
@@ -57,9 +54,7 @@ interface PrayerNotificationsPlugin {
 const PrayerNotifications = registerPlugin<PrayerNotificationsPlugin>('PrayerNotifications');
 
 function channelFor(options: NotificationOptions): Channel {
-  const adhan = options.sound === 'adhan';
-  const names = adhan ? options.adhanChannel : options.channel;
-  return { id: adhan ? ADHAN_CHANNEL : DEFAULT_CHANNEL, name: names.name, description: names.description, adhan };
+  return { id: DEFAULT_CHANNEL, ...options.channel };
 }
 
 /** The last failure talking to the system, kept for the status screen. */
@@ -85,9 +80,7 @@ function alreadyScheduled(key: string, items: string[]): boolean {
 }
 
 /**
- * Schedules prayer notifications with the operating system, so they arrive
- * (and the adhan plays) even when the app is closed or the device is idle.
- * No server is involved.
+ * Schedules locally. The OS controls delivery and plays the configured sound.
  */
 export const nativeNotifications: NotificationBackend = {
   deliversWhenClosed: true,
@@ -126,14 +119,16 @@ export const nativeNotifications: NotificationBackend = {
 
       const channel = channelFor(options);
       const fingerprints = items.map(fingerprint);
-      if (alreadyScheduled(channel.id, fingerprints)) return;
+      const key = JSON.stringify(channel);
+      if (alreadyScheduled(key, fingerprints)) return;
 
       scheduled = null;
-      await PrayerNotifications.schedule({
+      const result = await PrayerNotifications.schedule({
         channel,
         items: items.map((item) => ({ id: item.id, at: item.at.getTime(), title: item.title, body: item.body })),
       });
-      scheduled = { key: channel.id, items: fingerprints };
+      if (result.scheduled !== items.length) throw new Error('Incomplete notification schedule');
+      scheduled = { key, items: fingerprints };
       lastError = null;
     } catch (error) {
       lastError = describe(error);
@@ -149,25 +144,35 @@ export const nativeNotifications: NotificationBackend = {
     try {
       const state = await PrayerNotifications.status();
       return {
-        platform: 'android',
+        platform: ios ? 'ios' : 'android',
         permission: state.permission,
         pending: state.pending,
         next: state.next ? new Date(state.next) : null,
         lastShown: state.lastShown ? new Date(state.lastShown) : null,
+        lastScheduled: state.lastScheduled ? new Date(state.lastScheduled) : undefined,
         exactTiming: state.exact,
         channelBlocked: state.channelBlocked,
         batteryRestricted: state.batteryRestricted,
-        device: `${state.device} · Android ${state.release} (API ${state.sdk})`,
+        device: ios ? undefined : `${state.device} · Android ${state.release} (API ${state.sdk})`,
         error: state.error ?? lastError ?? undefined,
       };
     } catch (error) {
-      return { platform: 'android', permission: 'unsupported', pending: 0, next: null, lastShown: null, error: describe(error) };
+      return {
+        platform: ios ? 'ios' : 'android',
+        permission: 'unsupported',
+        pending: 0,
+        next: null,
+        lastShown: null,
+        error: describe(error),
+      };
     }
   },
 
-  async openExactAlarmSettings() {
-    await PrayerNotifications.openExactAlarmSettings().catch(() => undefined);
-  },
+  openExactAlarmSettings: ios
+    ? undefined
+    : async () => {
+        await PrayerNotifications.openExactAlarmSettings().catch(() => undefined);
+      },
 
   async openSettings() {
     try {
@@ -178,7 +183,9 @@ export const nativeNotifications: NotificationBackend = {
     }
   },
 
-  async openBatterySettings() {
-    await PrayerNotifications.openBatterySettings().catch(() => undefined);
-  },
+  openBatterySettings: ios
+    ? undefined
+    : async () => {
+        await PrayerNotifications.openBatterySettings().catch(() => undefined);
+      },
 };

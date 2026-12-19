@@ -53,6 +53,22 @@ export class RecitationPlayer {
   private request = 0;
   private repeat: AyahRepeat = 1;
   private volume = 1;
+  private rate = 1;
+  private loop: { from: number; to: number } | null = null;
+  private onFinish?: () => void;
+  setFinishListener(listener?: () => void) {
+    this.onFinish = listener;
+  }
+  setRate(rate: number) {
+    if (!Number.isFinite(rate) || rate < 0.5 || rate > 2) return;
+    this.rate = rate;
+    if (this.audio) this.audio.playbackRate = rate;
+    this.armBoundary();
+  }
+  setLoop(loop: { from: number; to: number } | null) {
+    this.loop = loop;
+    this.armBoundary();
+  }
   /** Keeps a repeat from firing twice on the same boundary. */
   private lastReplayAt = 0;
   private repeatTimer = 0;
@@ -187,6 +203,8 @@ export class RecitationPlayer {
   private element(): HTMLAudioElement {
     if (this.audio) return this.audio;
     const audio = new Audio();
+    audio.defaultPlaybackRate = this.rate;
+    audio.playbackRate = this.rate;
     audio.preload = 'auto';
     audio.volume = this.volume;
     audio.addEventListener('loadedmetadata', () => this.applySeek());
@@ -215,7 +233,12 @@ export class RecitationPlayer {
         this.seekToAyah(ayah, this.state.take + 1, true);
         return;
       }
+      if (this.loop && moving) {
+        this.seekToAyah(this.loop.from);
+        return;
+      }
       this.stop();
+      this.onFinish?.();
     });
     audio.addEventListener('error', () => this.fail());
     this.audio = audio;
@@ -258,7 +281,9 @@ export class RecitationPlayer {
     const audio = this.element();
     const buffered = audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
     const status =
-      buffered && (this.state.status === 'playing' || this.state.status === 'paused') ? this.state.status : 'loading';
+      buffered && (this.state.status === 'playing' || this.state.status === 'paused')
+        ? this.state.status
+        : 'loading';
     this.setState({
       ...this.state,
       status,
@@ -301,10 +326,19 @@ export class RecitationPlayer {
     // While a seek is waiting or under way the position is not yet meaningful.
     if (!audio || !track || this.pendingSeek !== null || audio.seeking || this.state.status === 'idle') return;
     if (this.state.status === 'error' || this.state.ayah === null) return;
+    if (
+      this.loop &&
+      this.state.status === 'playing' &&
+      audio.currentTime >= ayahEndSeconds(track.timings, this.loop.to) - REPEAT_LEAD_SECONDS
+    ) {
+      this.seekToAyah(this.loop.from);
+      return;
+    }
     const step = stepPlayback(track.timings, this.state.ayah, this.state.take, this.repeat, audio.currentTime);
     if (step.repeatAyah !== null) {
       const moving = this.state.status === 'playing' || this.state.status === 'loading';
-      if (moving && performance.now() - this.lastReplayAt >= 300) this.seekToAyah(step.repeatAyah, step.take, true);
+      if (moving && performance.now() - this.lastReplayAt >= 300)
+        this.seekToAyah(step.repeatAyah, step.take, true);
       return;
     }
     this.setState({ ...this.state, ayah: step.ayah, leadIn: step.leadIn, take: step.take });
@@ -323,9 +357,9 @@ export class RecitationPlayer {
     const ayah = this.state.ayah;
     if (!audio || !track || ayah === null || this.pendingSeek !== null || audio.seeking) return;
     if (this.state.status !== 'playing' && this.state.status !== 'loading') return;
-    if (!shouldRepeatAyah(this.repeat, this.state.take)) return;
+    if (!shouldRepeatAyah(this.repeat, this.state.take) && this.loop?.to !== ayah) return;
     const end = ayahEndSeconds(track.timings, ayah);
-    const delay = (end - audio.currentTime - REPEAT_LEAD_SECONDS) * 1000;
+    const delay = ((end - audio.currentTime - REPEAT_LEAD_SECONDS) * 1000) / this.rate;
     if (!Number.isFinite(delay) || delay < 0 || delay > 2 * 60 * 60 * 1000) return;
     this.repeatTimer = window.setTimeout(() => {
       this.repeatTimer = 0;

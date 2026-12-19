@@ -1,0 +1,45 @@
+Al-Muslim | المسلم
+Developed by Zyad Mohamed (fut0r), ArabDev
+https://github.com/fut0r/al-muslim
+
+Al-Muslim source code and original illustrations are offered under GPL-3.0-only.
+See LICENSE for the full terms. Corresponding source for a distributed version
+must be available for that exact build.
+
+Third-party materials retain their own terms. See public/legal/third-party.txt
+in this repository (legal/third-party.txt in the installed web app) for the
+software and font notices. Retain Electron and Chromium licence files alongside
+the desktop application.
+
+Quran text by the Tanzil Project, Uthmani 1.1, https://tanzil.net/
+See data/quran/NOTICE.txt. Preserve all text and signs verbatim.
+
+Al-Mukhtasar, Arabic and English, Tafsir Center for Quranic Studies,
+https://tafsir.net/. See data/tafsir/NOTICE.txt. Reproduction rights still
+require confirmation before public distribution.
+
+Recitation timings from MP3Quran, https://www.mp3quran.net/. Recordings stream
+on demand. See DATA_SOURCES.md for authors, limitations and review status.
+
+City data derived from city-timezones 1.3.4, Kevin Roberts, MIT.
+https://github.com/kevinroberts/city-timezones
+The npm archive specifies MIT without a separate copyright or licence file.
+The MIT text below accompanies the authorship information from the archive.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

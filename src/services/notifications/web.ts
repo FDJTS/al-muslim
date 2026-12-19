@@ -13,6 +13,7 @@ const TEST_DELAY_MS = 3000;
 const timers = new Set<number>();
 /** When each waiting notification is due, and when one was last shown: for the status screen. */
 let waiting: number[] = [];
+let lastScheduled: Date | undefined;
 let lastShown: Date | null = null;
 
 function currentPermission(): NotificationPermissionState {
@@ -22,29 +23,32 @@ function currentPermission(): NotificationPermissionState {
 
 async function show(item: ScheduledNotification, options: ScheduleOptions): Promise<void> {
   if (currentPermission() !== 'granted') return;
-  lastShown = new Date();
   // The adhan is played by the page itself; browsers offer no custom notification sounds.
-  if (options.sound === 'adhan') void adhanPlayer.play(item.label);
+  const playing = !item.advance && options.sound === 'adhan' && (await adhanPlayer.play(item.label));
 
   const notification: NotificationOptions = {
     body: item.body,
     tag: `prayer-${item.id}`,
     icon: assetUrl('icons/icon-192.png'),
     badge: assetUrl('icons/badge-96.png'),
-    silent: options.sound === 'adhan',
+    silent: options.sound === 'silent' || playing,
   };
   try {
     // Mobile browsers only allow notifications through the service worker.
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration) {
       await registration.showNotification(item.title, notification);
+      lastShown = new Date();
       return;
     }
   } catch {
     // Fall through to the page-level API.
   }
   try {
-    new Notification(item.title, notification);
+    const event = new Notification(item.title, notification);
+    event.onshow = () => {
+      lastShown = new Date();
+    };
   } catch {
     // Not available in this browser; nothing else to try.
   }
@@ -58,7 +62,7 @@ async function show(item: ScheduledNotification, options: ScheduleOptions): Prom
 export const webNotifications: NotificationBackend = {
   deliversWhenClosed: false,
   horizonDays: 2,
-  limit: 16,
+  limit: 20,
 
   permission: () => Promise.resolve(currentPermission()),
 
@@ -76,6 +80,7 @@ export const webNotifications: NotificationBackend = {
     timers.forEach((timer) => window.clearTimeout(timer));
     timers.clear();
     waiting = [];
+    lastScheduled = new Date();
     if (items.length > 0 && options.sound === 'adhan') prepareAdhan();
 
     const now = Date.now();
@@ -85,7 +90,7 @@ export const webNotifications: NotificationBackend = {
       waiting.push(item.at.getTime());
       const timer = window.setTimeout(() => {
         timers.delete(timer);
-        void show(item, options);
+        if (Date.now() - item.at.getTime() < 90000) void show(item, options);
       }, delay);
       timers.add(timer);
     }
@@ -107,6 +112,7 @@ export const webNotifications: NotificationBackend = {
       pending: due.length,
       next: due.length > 0 ? new Date(Math.min(...due)) : null,
       lastShown,
+      ...(lastScheduled ? { lastScheduled } : {}),
     });
   },
 };

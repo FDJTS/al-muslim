@@ -3,6 +3,7 @@ package io.github.fut0r.almuslim.notifications;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import io.github.fut0r.almuslim.widgets.WidgetRenderer;
 
 /**
  * Receives the alarm of each prayer time and shows its notification. It also
@@ -25,5 +26,6 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         } catch (RuntimeException error) {
             PrayerAlarms.rememberError(context, action + ": " + error.getMessage());
         }
+        if (!PrayerAlarms.ACTION_FIRE.equals(action)) WidgetRenderer.updateAll(context);
     }
 }

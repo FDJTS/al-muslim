@@ -12,16 +12,14 @@
     android:clipToOutline="true"
     android:orientation="vertical">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:background="@color/brand" />
-
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:padding="12dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
 
     <LinearLayout
         android:id="@+id/widget_content"
@@ -30,6 +28,7 @@
         android:orientation="vertical">
 
         <LinearLayout
+            android:id="@+id/widget_first_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -61,6 +60,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/widget_second_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"

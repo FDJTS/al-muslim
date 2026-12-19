@@ -1,3 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 56 400 400" role="img" aria-label="Al-Muslim">
-  <g fill="#1C6B4A" stroke="#1C6B4A"><g transform="translate(256 256) rotate(-35) translate(24 0)"><path d="M102.93 -109.11A150 150 0 1 0 102.93 109.11A118 118 0 1 1 102.93 -109.11Z" stroke-width="10" stroke-linejoin="round"/><circle cx="60" cy="0" r="27"/></g></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<path fill="#205747" d="M12 87V61Q12 48 24 42L33 37C33 20 44 11 59 11C73 11 84 22 84 37V65H60Q46 65 38 54L33 57Q28 60 28 66V78ZM50 38Q50 48 60 48H68V37Q68 27 59 27Q50 27 50 38Z"/>
 </svg>

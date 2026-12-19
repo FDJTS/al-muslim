@@ -1,9 +1,4 @@
 import { clampVolume } from '@/domain/playback';
-import { assetUrl, isNative } from './platform';
-
-const ADHAN_PATH = 'audio/adhan.mp3';
-const CACHE_NAME = 'al-muslim-audio';
-
 export interface AdhanState {
   playing: boolean;
   /** What the adhan is for, e.g. the prayer name. Empty for a preview. */
@@ -21,35 +16,48 @@ function setState(next: AdhanState): void {
   listeners.forEach((listener) => listener());
 }
 
-/**
- * Where to play the adhan from. In the browser the file is kept in Cache
- * Storage and played from memory, so it also works offline; the native app
- * ships the file in its package.
- */
-function resolveSource(): Promise<string> {
-  const url = assetUrl(ADHAN_PATH);
-  if (isNative || typeof caches === 'undefined') return Promise.resolve(url);
+const CACHE = 'al-muslim-local-audio';
+const PATH =
+  typeof location !== 'undefined' && !/^https?:$/.test(location.protocol)
+    ? 'https://almuslim.localhost/user-sound'
+    : './user-sound';
+export async function hasSound() {
+  return typeof caches !== 'undefined' && (await caches.open(CACHE)).match(PATH).then(Boolean);
+}
+export async function setSound(file: File | null) {
+  const cache = await caches.open(CACHE);
+  if (file) {
+    if (
+      !['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mp4'].includes(file.type) ||
+      !file.size ||
+      file.size > 20 * 1024 * 1024
+    )
+      throw new Error('format');
+    await cache.put(PATH, new Response(file, { headers: { 'Content-Type': file.type } }));
+  } else await cache.delete(PATH);
+  adhanPlayer.stop();
+  if (source)
+    void source.then(
+      (url) => URL.revokeObjectURL(url),
+      () => undefined,
+    );
+  source = null;
+}
+async function resolveSource() {
   source ??= (async () => {
-    const cache = await caches.open(CACHE_NAME);
-    let response = await cache.match(url);
-    if (!response) {
-      await cache.add(url);
-      response = await cache.match(url);
-    }
-    if (!response) return url;
-    return URL.createObjectURL(await response.blob());
-  })().catch(() => {
-    source = null; // Offline before the first download: try the network path, and retry next time.
-    return url;
+    const result = await (await caches.open(CACHE)).match(PATH);
+    if (!result) throw new Error('missing');
+    return URL.createObjectURL(await result.blob());
+  })().catch((error) => {
+    source = null;
+    throw error;
   });
   return source;
 }
-
-/** Downloads the adhan ahead of time so it can play later without a connection. */
-export function prepareAdhan(): void {
-  void resolveSource();
+export function prepareAdhan() {
+  void resolveSource().catch(() => undefined);
 }
-
+// Read only the local file explicitly selected by this user.
 export const adhanPlayer = {
   getState: (): AdhanState => state,
 

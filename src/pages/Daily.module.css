@@ -1,0 +1,212 @@
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr);
+  gap: var(--s6);
+  align-items: start;
+}
+.collections {
+  gap: 0;
+  padding-block: 6px;
+}
+.collections a {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s4);
+  padding-block: var(--s4);
+  color: var(--ink);
+}
+.collections svg {
+  color: var(--primary);
+}
+.collections a > span:last-child {
+  font-size: var(--sm);
+  font-weight: 500;
+  color: var(--sub);
+  direction: ltr;
+}
+.collections progress {
+  margin-top: 6px;
+  height: 4px;
+}
+.counter {
+  text-align: center;
+  justify-items: center;
+  align-content: center;
+}
+.counter button:first-of-type {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  border-radius: 50%;
+  width: 10rem;
+  height: 10rem;
+  margin-block: var(--s4);
+  box-shadow:
+    0 0 0 5px var(--surface),
+    0 0 0 7px var(--wash);
+}
+.counter button strong {
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.compass {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: var(--s8);
+  padding: var(--s8);
+}
+.compass > div:last-child {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: var(--s8);
+}
+.compass h2 {
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+.monthHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-block-end: var(--s3);
+}
+.monthHead button {
+  min-width: var(--tap);
+  padding: 4px;
+}
+.notes {
+  padding-block: var(--s4);
+  border-block: 1px solid var(--line);
+  font-size: var(--sm);
+}
+.notes h2 {
+  font-size: var(--lead);
+}
+.notes p {
+  color: var(--sub);
+}
+.notes img {
+  width: 6rem;
+}
+.welcome {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  max-width: 70rem;
+  margin: auto;
+  padding: calc(var(--safe-t) + var(--s6)) var(--space) calc(var(--safe-b) + var(--s6));
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s12);
+  align-items: center;
+}
+.intro h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.3;
+  letter-spacing: normal;
+}
+.intro p {
+  font-size: var(--lead);
+  color: var(--sub);
+}
+.intro img {
+  width: 100%;
+  max-width: 29rem;
+  justify-self: center;
+}
+.intro > div {
+  max-width: 27rem;
+  gap: var(--s6);
+}
+.intro button {
+  min-height: 44px;
+  padding-inline: var(--s6);
+}
+@media (max-width: 950px) {
+  .spread {
+    gap: var(--s4);
+  }
+  .compass {
+    padding: var(--s4);
+    gap: var(--s4);
+  }
+  .compass > div:last-child {
+    padding-inline-start: var(--s4);
+  }
+}
+@media (max-width: 720px) {
+  .spread,
+  .compass,
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compass > div:last-child {
+    border-inline-start: none;
+    border-block-start: 1px solid var(--line);
+    padding: 0;
+    padding-block-start: var(--s4);
+  }
+  .compass > div:first-child {
+    order: 1;
+  }
+  .compass > div:last-child {
+    border: none;
+    padding: 0;
+  }
+  .compass h2 {
+    font-size: var(--lead);
+  }
+  .intro {
+    align-content: center;
+    justify-items: center;
+    text-align: center;
+    gap: var(--s4);
+  }
+  .intro img {
+    max-height: 30svh;
+    width: 80%;
+    object-fit: contain;
+    grid-row: 1;
+  }
+  .intro > div {
+    gap: var(--s4);
+  }
+  .intro > div > div {
+    display: grid;
+    gap: 8px;
+  }
+  .intro p {
+    font-size: var(--base);
+  }
+  .notes img {
+    display: none;
+  }
+  .counter button:first-of-type {
+    width: 8rem;
+    height: 8rem;
+    margin-block: 8px;
+  }
+  .collections a {
+    gap: 10px;
+  }
+}
+
+.daily {
+  gap: 0;
+  padding-block: var(--s2);
+}
+.goal {
+  display: grid;
+  gap: var(--s2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.goal label {
+  border: none;
+}

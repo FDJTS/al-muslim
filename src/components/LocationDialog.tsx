@@ -1,28 +1,12 @@
-import CloseOutlined from '@mui/icons-material/CloseOutlined';
-import MyLocationOutlined from '@mui/icons-material/MyLocationOutlined';
-import SearchOutlined from '@mui/icons-material/SearchOutlined';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Collapse from '@mui/material/Collapse';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemText from '@mui/material/ListItemText';
-import Stack from '@mui/material/Stack';
-import { useTheme } from '@mui/material/styles';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAsync } from '@/hooks/useAsync';
 import { saveCity, saveCoordinates, useDeviceLocation } from '@/hooks/useLocationActions';
 import { useI18n, type I18n } from '@/i18n';
-import { countryName, loadCities, searchCities, type City } from '@/services/cities';
-import { SAFE_AREA } from '@/theme/tokens';
-import { LoadingState } from './states';
+import { countryName, loadCities, nearestCity, searchCities, type City } from '@/services/cities';
+import { isValidTimeZone } from '@/domain/time';
+import { Dialog, useCopy } from './Page';
+import { locationStore } from '@/stores/location';
+import { useJournal } from '@/stores/journal';
 
 export { formatLocation as locationLabel } from '@/i18n/format';
 
@@ -38,7 +22,6 @@ function parseCoordinate(value: string, limit: number): number | null {
 }
 
 interface LocationDialogProps {
-  open: boolean;
   onClose(): void;
 }
 
@@ -47,22 +30,22 @@ interface LocationDialogProps {
  * the bundled list, or by typing coordinates. Works fully offline, and the
  * device position is never required.
  */
-export function LocationDialog({ open, onClose }: LocationDialogProps) {
+export function LocationDialog({ onClose }: LocationDialogProps) {
   const i18n = useI18n();
   const { t } = i18n;
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
-  const titleId = useId();
+  const { places } = useJournal();
   const device = useDeviceLocation();
 
   const [query, setQuery] = useState('');
   const [showCoordinates, setShowCoordinates] = useState(false);
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
+  const c = useCopy();
+  const [zoneOverride, setZone] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   // The city list is only fetched once the dialog is actually opened.
-  const cityList = useAsync(open ? 'cities' : null, loadCities);
+  const cityList = useAsync('cities', loadCities);
   const cities = cityList.status === 'ready' ? cityList.value : null;
   const citiesFailed = cityList.status === 'error';
 
@@ -71,6 +54,26 @@ export function LocationDialog({ open, onClose }: LocationDialogProps) {
   const parsedLatitude = parseCoordinate(latitude, 90);
   const parsedLongitude = parseCoordinate(longitude, 180);
 
+  const proposal = useMemo(
+    () =>
+      cities && parsedLatitude !== null && parsedLongitude !== null
+        ? nearestCity(cities, { latitude: parsedLatitude, longitude: parsedLongitude })
+        : undefined,
+    [cities, parsedLatitude, parsedLongitude],
+  );
+  const zone = zoneOverride || proposal?.timeZone || '';
+  const zones = useMemo(() => {
+    if (!showCoordinates) return [];
+    const available = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+    return [
+      ...new Set([
+        'UTC',
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...available,
+        ...(cities ?? []).map((city) => city.timeZone),
+      ]),
+    ].sort();
+  }, [cities, showCoordinates]);
   const close = () => {
     device.clearFailure();
     setQuery('');
@@ -82,148 +85,144 @@ export function LocationDialog({ open, onClose }: LocationDialogProps) {
     if (await device.locate()) close();
   };
 
-  const submitCoordinates = async () => {
+  const submitCoordinates = () => {
     setSubmitted(true);
     if (parsedLatitude === null || parsedLongitude === null) return;
-    await saveCoordinates({ latitude: parsedLatitude, longitude: parsedLongitude });
+    if (!isValidTimeZone(zone)) return;
+    saveCoordinates({ latitude: parsedLatitude, longitude: parsedLongitude }, zone, proposal);
     close();
   };
 
   return (
-    <Dialog open={open} onClose={close} fullScreen={fullScreen} fullWidth maxWidth="xs" aria-labelledby={titleId}>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          pl: 2.5,
-          pr: 1,
-          pt: fullScreen ? `calc(${SAFE_AREA.top} + 8px)` : 1.5,
-          pb: 0.5,
-        }}
+    <Dialog onClose={close} title={t('location.title')}>
+      <p>{t('location.why')}</p>
+      {places.map((p, n) => (
+        <button
+          key={n}
+          onClick={() => {
+            locationStore.set(p);
+            close();
+          }}
+        >
+          {(i18n.language === 'ar' && p.nameAr) || p.name || p.latitude + ', ' + p.longitude}
+        </button>
+      ))}
+      {'geolocation' in navigator && !window.alMuslimDesktop && (
+        <button onClick={useDevice} disabled={device.busy}>
+          {t(device.busy ? 'location.locating' : 'location.useDevice')}
+        </button>
+      )}
+      {device.failure && <p role="alert">{t(`location.${device.failure}`)}</p>}
+      <label className="stack small">
+        {t('location.chooseCity')}
+        <input
+          type="search"
+          placeholder={t('location.searchPlaceholder')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      {citiesFailed ? (
+        <p role="alert">{t('location.citiesError')}</p>
+      ) : !searching ? (
+        <small>{t('location.searchHint')}</small>
+      ) : !cities ? (
+        t('common.loading')
+      ) : !results.length ? (
+        t('location.noResults')
+      ) : (
+        <div>
+          {results.map((city) => (
+            <button
+              className="item plain"
+              style={{ width: '100%' }}
+              key={[city.name, city.latitude, city.longitude].join()}
+              onClick={() => {
+                saveCity(city);
+                close();
+              }}
+            >
+              {cityName(i18n, city)}
+              <small>{countryName(city.countryCode, i18n.language)}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        className="plain"
+        aria-expanded={showCoordinates}
+        onClick={() => setShowCoordinates(!showCoordinates)}
       >
-        <Typography id={titleId} variant="h2" component="h2" sx={{ flex: 1 }}>
-          {t('location.title')}
-        </Typography>
-        <IconButton onClick={close} aria-label={t('common.close')}>
-          <CloseOutlined />
-        </IconButton>
-      </Box>
-
-      <Box sx={{ px: 2.5, pb: `calc(${fullScreen ? SAFE_AREA.bottom : '0px'} + 20px)`, overflowY: 'auto' }}>
-        <Stack spacing={2}>
-          <Typography variant="body2" color="textSecondary">
-            {t('location.why')}
-          </Typography>
-
-          <Button
-            variant="contained"
-            size="large"
-            startIcon={<MyLocationOutlined />}
-            onClick={useDevice}
-            loading={device.busy}
-            loadingPosition="start"
-          >
-            {device.busy ? t('location.locating') : t('location.useDevice')}
-          </Button>
-          {device.failure && (
-            <Alert severity="warning" variant="outlined" role="alert">
-              {t(`location.${device.failure}`)}
-            </Alert>
-          )}
-
-          <TextField
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            label={t('location.chooseCity')}
-            placeholder={t('location.searchPlaceholder')}
-            type="search"
-            autoComplete="off"
-            fullWidth
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchOutlined fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
-              htmlInput: { enterKeyHint: 'search' },
-            }}
-          />
-
-          {citiesFailed ? (
-            <Alert severity="warning" variant="outlined" role="alert">
-              {t('location.citiesError')}
-            </Alert>
-          ) : !searching ? (
-            <Typography variant="body2" color="textSecondary">
-              {t('location.searchHint')}
-            </Typography>
-          ) : !cities ? (
-            <LoadingState compact />
-          ) : results.length === 0 ? (
-            <Typography variant="body2" color="textSecondary" role="status">
-              {t('location.noResults')}
-            </Typography>
-          ) : (
-            <List disablePadding sx={{ mx: -1 }}>
-              {results.map((city) => (
-                <ListItemButton
-                  key={`${city.name}-${city.countryCode}-${city.latitude}`}
-                  onClick={() => {
-                    saveCity(city);
-                    close();
-                  }}
-                  sx={{ px: 1.5 }}
+        {t('location.enterCoordinates')}
+      </button>
+      {showCoordinates && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitCoordinates();
+          }}
+        >
+          <label className="stack small">
+            {t('location.latitude')}
+            <input
+              dir="ltr"
+              value={latitude}
+              onChange={(e) => {
+                setLatitude(e.target.value);
+                setZone('');
+              }}
+            />
+          </label>
+          {submitted && parsedLatitude === null && <p role="alert">{t('location.latitudeError')}</p>}
+          <label className="stack small">
+            {t('location.longitude')}
+            <input
+              dir="ltr"
+              value={longitude}
+              onChange={(e) => {
+                setLongitude(e.target.value);
+                setZone('');
+              }}
+            />
+          </label>
+          {submitted && parsedLongitude === null && <p role="alert">{t('location.longitudeError')}</p>}
+          {parsedLatitude !== null && parsedLongitude !== null && (
+            <>
+              <label className="stack small">
+                {c('Time zone', 'المنطقة الزمنية')}
+                <select
+                  dir="ltr"
+                  aria-label={c('Time zone', 'المنطقة الزمنية')}
+                  required
+                  value={zone}
+                  onChange={(e) => setZone(e.target.value)}
                 >
-                  <ListItemText
-                    primary={cityName(i18n, city)}
-                    secondary={countryName(city.countryCode, i18n.language)}
-                    slotProps={{ primary: { variant: 'subtitle1' }, secondary: { variant: 'body2' } }}
-                  />
-                </ListItemButton>
-              ))}
-            </List>
+                  <option value="" disabled>
+                    {c('Choose a time zone', 'اختر المنطقة الزمنية')}
+                  </option>
+                  {zones.map((z) => (
+                    <option key={z} value={z}>
+                      {z}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                {proposal
+                  ? c(
+                      'Suggested from the nearest city. Verify the time zone, especially near borders.',
+                      'اقتراح من أقرب مدينة. تحقّق من المنطقة الزمنية خصوصًا قرب الحدود.',
+                    ) +
+                    ' ' +
+                    cityName(i18n, proposal)
+                  : c('Choose the time zone at these coordinates.', 'اختر المنطقة الزمنية لهذه الإحداثيات.')}
+              </small>
+            </>
           )}
-
-          <Button
-            variant="text"
-            onClick={() => setShowCoordinates((value) => !value)}
-            aria-expanded={showCoordinates}
-            sx={{ alignSelf: 'flex-start', mx: -1 }}
-          >
-            {t('location.enterCoordinates')}
-          </Button>
-          <Collapse in={showCoordinates} unmountOnExit>
-            <Stack spacing={2} component="form" noValidate onSubmit={(event) => { event.preventDefault(); void submitCoordinates(); }}>
-              <TextField
-                label={t('location.latitude')}
-                value={latitude}
-                onChange={(event) => setLatitude(event.target.value)}
-                error={submitted && parsedLatitude === null}
-                helperText={submitted && parsedLatitude === null ? t('location.latitudeError') : ' '}
-                placeholder="30.0444"
-                fullWidth
-                slotProps={{ htmlInput: { inputMode: 'text', dir: 'ltr', autoComplete: 'off' } }}
-              />
-              <TextField
-                label={t('location.longitude')}
-                value={longitude}
-                onChange={(event) => setLongitude(event.target.value)}
-                error={submitted && parsedLongitude === null}
-                helperText={submitted && parsedLongitude === null ? t('location.longitudeError') : ' '}
-                placeholder="31.2357"
-                fullWidth
-                slotProps={{ htmlInput: { inputMode: 'text', dir: 'ltr', autoComplete: 'off' } }}
-              />
-              <Button type="submit" variant="outlined">
-                {t('location.useCoordinates')}
-              </Button>
-            </Stack>
-          </Collapse>
-        </Stack>
-      </Box>
+          <button className="primary">{t('location.useCoordinates')}</button>
+        </form>
+      )}
     </Dialog>
   );
 }

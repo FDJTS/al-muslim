@@ -1,10 +1,10 @@
 name: CI
 
-# Runs on every push. Pull requests from forks are checked too; pull requests
-# from this repository are already covered by the push that created them.
 on:
+  workflow_call:
   push:
-    branches: ['**']
+    # The review branch runs this same job inside the packaging workflow.
+    branches-ignore: ['development/v3.0.0-rc.1']
   pull_request:
 
 permissions:
@@ -17,32 +17,56 @@ concurrency:
 jobs:
   check:
     name: Type-check, lint, test and build
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-          cache: npm
-
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+          package-manager-cache: false
       - run: npm ci
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Build the app
-        run: npx vite build
-
-      - uses: actions/upload-artifact@v4
+      - run: node scripts/build-notices.mjs --check
+      - run: node scripts/test-artwork.mjs
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      - run: npm run desktop:test
+      - run: npm run build
+      - run: npm run site
+      - run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - run: npm run test:web
+      - run: npm run test:reader
+      - run: node scripts/test-daily.mjs
+      - run: node scripts/test-engines.mjs
+      - run: node scripts/test-site.mjs
+      - name: Check out the exact 2.1.0 source for migration testing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: fut0r/al-muslim
+          ref: 4f5de945f24ef133a0b0d445fa34fe2536a4b039
+          path: previous
+          persist-credentials: false
+      - name: Build 2.1.0 in isolation without lifecycle scripts
+        working-directory: previous
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install vite build
+      - run: node scripts/test-upgrade.mjs previous/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            reports/
+            test-results/*.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-build
-          path: dist
+          path: dist/
+          if-no-files-found: error
           retention-days: 14

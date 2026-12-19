@@ -7,13 +7,21 @@ import {
 } from 'adhan';
 import type { CivilDate } from '../time';
 import { methodParameters, type CalculationMethodId } from './methods';
-import { PRAYER_IDS, isValidCoordinates, type Coordinates, type DayTimes, type Madhab } from './types';
+import {
+  PRAYER_IDS,
+  isValidCoordinates,
+  type Coordinates,
+  type DayTimes,
+  type Madhab,
+  type PrayerId,
+} from './types';
 
 export interface PrayerCalculationInput {
   date: CivilDate;
   coordinates: Coordinates;
   method: CalculationMethodId;
   madhab: Madhab;
+  offsets?: Partial<Record<PrayerId, number>>;
 }
 
 /**
@@ -43,7 +51,10 @@ export function calculateDayTimes(input: PrayerCalculationInput): DayTimes | nul
   for (const id of PRAYER_IDS) {
     const time = times[id];
     if (!(time instanceof Date) || Number.isNaN(time.getTime())) return null;
-    result[id] = time;
+    const minutes = input.offsets?.[id] ?? 0;
+    if (!Number.isInteger(minutes) || Math.abs(minutes) > 60) return null;
+    result[id] = new Date(time.getTime() + minutes * 60000);
   }
+  if (PRAYER_IDS.some((id, i) => i > 0 && result[id] <= result[PRAYER_IDS[i - 1]!])) return null;
   return result;
 }
