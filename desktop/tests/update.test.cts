@@ -36,10 +36,11 @@ test('Linux build targets match the signed x64 installer names', async () => {
   const pattern = linux.match(/^  artifactName: (.+)$/m)?.[1];
   assert.ok(pattern);
   const targets = [...linux.matchAll(/- target: (\w+)\s+arch: \[([^\]]+)\]/g)];
-  assert.deepEqual(targets.map(match => [match[1], match[2]]), [['AppImage', 'x64'], ['deb', 'x64']]);
+  assert.deepEqual(targets.map(match => [match[1], match[2]]), [['AppImage', 'x64'], ['deb', 'x64'], ['rpm', 'x64']]);
   const file = (ext: string) => pattern.replace('${version}', '3.0.1').replace('${ext}', ext);
   assert.equal(file('AppImage'), installer('3.0.1', 'linux', 'x64'));
   assert.equal(file('deb'), 'Al-Muslim-3.0.1-linux-x64.deb');
+  assert.equal(file('rpm'), 'Al-Muslim-3.0.1-linux-x64.rpm');
 });
 
 test('a real Ed25519 signature binds the digest, version, OS and architecture', () => {
