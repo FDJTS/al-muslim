@@ -58,11 +58,25 @@ jobs:
             mv screenshots/desktop "$RUNNER_TEMP/checked-in-desktop-screenshots"
           fi
           if [[ "$RUNNER_OS" = Linux ]]; then
-            # Use the hosted runner's sandbox helper where Ubuntu restricts
-            # unprivileged user namespaces. Keep Chromium sandboxing enabled.
-            if [[ -u /opt/google/chrome/chrome-sandbox ]]; then
-              export CHROME_DEVEL_SANDBOX=/opt/google/chrome/chrome-sandbox
-            fi
+            # Electron checks its adjacent helper even when system Chrome is
+            # installed. Limit setuid to this verified binary for this test.
+            test "$RUNNER_ENVIRONMENT" = github-hosted
+            node node_modules/electron/install.js
+            helper="$GITHUB_WORKSPACE/node_modules/electron/dist/chrome-sandbox"
+            test "$(realpath -e "$helper")" = "$helper"
+            test -f "$helper"
+            archive="$(node --input-type=commonjs <<'NODE'
+            const { downloadArtifact } = require('@electron/get');
+            const { version } = require('./node_modules/electron/package.json');
+            const checksums = require('./node_modules/electron/checksums.json');
+            downloadArtifact({ version, artifactName: 'electron', checksums }).then(file => console.log(file));
+            NODE
+            )"
+            unzip -p "$archive" chrome-sandbox | cmp - "$helper"
+            sudo chown root:root "$helper"
+            trap 'sudo chmod 0755 "$helper"' EXIT
+            sudo chmod 4755 "$helper"
+            test "$(stat -c '%u:%g:%a' "$helper")" = 0:0:4755
             xvfb-run -a -s '-screen 0 2048x1200x24' npm run desktop:smoke
           else
             npm run desktop:smoke

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import java.time.Instant;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -11,7 +12,7 @@ public class WidgetDataTest {
     private static final long START = Instant.parse("2026-03-08T05:00:00Z").toEpochMilli();
 
     // Synthetic instants exercise the payload contract, not religious accuracy.
-    private JSONObject schedule() {
+    private JSONObject schedule() throws JSONException {
         JSONArray days = new JSONArray();
         for (int index = 0; index < 2; index++) {
             String[] ids = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
@@ -26,7 +27,7 @@ public class WidgetDataTest {
         return new JSONObject().put("version", 1).put("rtl", true).put("timeZone", "America/New_York").put("days", days);
     }
 
-    @Test public void selectedCityMidnightAccountsForDst() {
+    @Test public void selectedCityMidnightAccountsForDst() throws JSONException {
         WidgetData data = WidgetData.parse(schedule().toString());
         assertNotNull(data);
         assertTrue(data.rtl);
@@ -37,14 +38,14 @@ public class WidgetDataTest {
         assertEquals("fajr", data.nextPrayer(midnight - 1).id);
     }
 
-    @Test public void aMarkerOrElapsedTimeIsNeverTheNextPrayer() {
+    @Test public void aMarkerOrElapsedTimeIsNeverTheNextPrayer() throws JSONException {
         WidgetData data = WidgetData.parse(schedule().toString());
         assertEquals("fajr", data.nextPrayer(START).id);
         assertEquals("dhuhr", data.nextPrayer(START + 4 * 3600000L).id);
         assertNull(data.nextPrayer(START + 48 * 3600000L));
     }
 
-    @Test public void labelSwitchesAtCityMidnightAndAnExpiredDayDoesNotSkipAhead() {
+    @Test public void labelSwitchesAtCityMidnightAndAnExpiredDayDoesNotSkipAhead() throws JSONException {
         WidgetData data = WidgetData.parse(schedule().put("labels", new JSONObject()
             .put("nextPrayer", "Next prayer").put("tomorrow", "Tomorrow")).toString());
         long midnight = START + 23 * 3600000L;
@@ -55,7 +56,7 @@ public class WidgetDataTest {
         assertNull(data.nextPrayer(midnight - 1));
     }
 
-    @Test public void themeDefaultsForExistingProfilesAndRespectsNewPreferences() {
+    @Test public void themeDefaultsForExistingProfilesAndRespectsNewPreferences() throws JSONException {
         assertEquals("system", WidgetData.parse(schedule().toString()).theme);
         assertEquals("system", WidgetData.parse(schedule().put("theme", "unsupported").toString()).theme);
         for (String theme : new String[] {"light", "dark", "parchment", "amoled"}) {
@@ -65,14 +66,14 @@ public class WidgetDataTest {
         }
     }
 
-    @Test public void changesFromOffsetsUseTheEarliestInstant() {
+    @Test public void changesFromOffsetsUseTheEarliestInstant() throws JSONException {
         JSONObject source = schedule();
         source.getJSONArray("days").getJSONObject(0).getJSONArray("prayers")
             .getJSONObject(3).put("at", START + 10 * 3600000L);
         assertEquals("asr", WidgetData.parse(source.toString()).nextPrayer(START + 7 * 3600000L).id);
     }
 
-    @Test public void dailyPortionDoesNotRequireLocationOrLeakAcrossDays() {
+    @Test public void dailyPortionDoesNotRequireLocationOrLeakAcrossDays() throws JSONException {
         JSONObject source = schedule().put("days", new JSONArray()).put("calendar",
             new JSONObject().put("2026-03-08", new JSONObject().put("portion", "12 ayahs")));
         WidgetData data = WidgetData.parse(source.toString());
@@ -81,7 +82,7 @@ public class WidgetDataTest {
         assertNull(data.nextPrayer(START));
     }
 
-    @Test public void invalidPayloadFailsClosed() {
+    @Test public void invalidPayloadFailsClosed() throws JSONException {
         assertNull(WidgetData.parse(null));
         assertNull(WidgetData.parse("not JSON"));
         assertNull(WidgetData.parse("{}"));
