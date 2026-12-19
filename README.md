@@ -12,7 +12,7 @@
 
 Choose a city, see the next prayer, and return to the exact ayah you left open. Al-Muslim works in Arabic and English with local prayer calculations, a searchable Quran and a private journal. No sign-up, advertising or usage analytics.
 
-**3.0.0 is in preparation.** The published preview is [3.0.0-rc.1](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0-rc.1). Try the [web app](https://almuslim.arabdev.site/app/) without an installer. Stable publication requires [final checks and owner approval](docs/remaining.md).
+**[Download Al-Muslim 3.0.0](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0)** for Android, Windows, macOS and Linux, or open the [web app](https://almuslim.arabdev.site/app/). Android uses the original signing certificate. Desktop builds ship without trusted distribution signatures.
 
 ![Next prayer, daily times and shortcuts in the Windows application](screenshots/desktop/windows-home.png)
 
@@ -50,7 +50,7 @@ The narrow previews above are browser captures. Desktop images come from the Ele
 
 ## Downloads
 
-Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the version and expand **Assets** to see the files available for that release. The table describes the 3.0 build targets. Unsigned review packages are for testing only.
+Expand **Assets** on the [3.0.0 release page](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0). Compare the SHA-256 digest of your download with its entry in `SHA256SUMS`.
 
 | Device | Which file to choose |
 | --- | --- |
@@ -61,7 +61,7 @@ Open [GitHub Releases](https://github.com/fut0r/al-muslim/releases), check the v
 | [Linux x64](https://almuslim.arabdev.site/download/#linux) | Standalone `.AppImage` or your distribution’s `.deb` or `.rpm` package |
 | Web | [Open the web app](https://almuslim.arabdev.site/app/) and use **Install** in a supporting browser. |
 
-The preview APK and AAB use the original Android signing certificate. The preview desktop packages lack trusted distribution signatures. See the [3.0.0 verification report](docs/stable-3.0.0.md), [desktop signing guide in Arabic](docs/signing.ar.md), [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
+**Desktop signing.** The Windows installer lacks a trusted Authenticode signature. Mac builds lack Developer ID signing and Apple notarization. Your system may block installation. Use the web app if that happens. Desktop update checks are disabled in this build. See the [3.0.0 verification report](docs/stable-3.0.0.md), [desktop signing guide in Arabic](docs/signing.ar.md), [platform matrix](docs/platform-support.md), [mobile guide](docs/native.md) and [desktop guide](docs/desktop.md).
 
 Upgrading from 2.1.0 or the preview? Export a backup first. Check your alert sound and the time zone for manually entered coordinates. See the [upgrade notes](release-notes/v3.0.0.md#when-upgrading).
 

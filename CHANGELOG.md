@@ -1,12 +1,13 @@
 # Changelog
 
-## 3.0.0 · Unreleased
+## [3.0.0](https://github.com/fut0r/al-muslim/releases/tag/v3.0.0) · 2026-12-19
 
 [What’s new · ما الجديد](release-notes/v3.0.0.md) · [Verification](docs/stable-3.0.0.md) · [Signing](docs/signing.ar.md) · [Release checklist](docs/release-checklist.md)
 
 - Fixed the accessible name of Search in the expanded sidebar. Added [seasonal timetable comparisons](docs/prayer-validation.md) and tests for reminders across both Egyptian daylight saving transitions.
 - Raised the mobile build number to 3000099. Added independent Android upgrade checks from 2.1.0 and 3.0.0-rc.1, an F-Droid binary scan and iOS simulator launch checks.
-- Added Windows installer, upgrade and restore checks, macOS package validation and a Windows cloud signing option. Stable publication awaits final approval.
+- Added Windows installer, upgrade and restore checks, macOS package validation and a Windows cloud signing option.
+- The Android APK and AAB use the original certificate. Desktop packages ship without trusted distribution signatures, Apple notarization or in-app update checking.
 
 ## 3.0.0-rc.1 · Release candidate
 

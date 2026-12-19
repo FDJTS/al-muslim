@@ -1,0 +1,106 @@
+name: Stage verified 3.0.0 installers
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  stage:
+    if: >-
+      github.repository == 'fut0r/al-muslim' && github.ref == 'refs/heads/main' &&
+      github.actor == 'fut0r' && github.triggering_actor == 'fut0r'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+      attestations: write
+      id-token: write
+    env:
+      COMMIT: 679604676e579928167e8b4badfd7b226f72d889
+      DRAFT: '488952406'
+    steps:
+      - name: Check source, draft, test runs and immutable archive digests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/releases/$DRAFT" | jq -e --arg sha "$COMMIT" '
+            .draft and (.prerelease == false) and .author.login == "fut0r" and
+            .tag_name == "v3.0.0" and .target_commitish == $sha' >/dev/null
+          gh api "$repo/compare/$COMMIT...$GITHUB_SHA" | jq -e '.status == "ahead" or .status == "identical"' >/dev/null
+          for pair in 50469931519:ci 50469931567:android 50469942619:desktop 50469945246:ios 50469947821:security; do
+            gh api "$repo/actions/runs/${pair%:*}" | jq -e --arg sha "$COMMIT" --arg name "${pair#*:}" '
+              .head_sha == $sha and .head_branch == "release/3.0.0" and .conclusion == "success" and
+              .actor.login == "fut0r" and .path == (".github/workflows/" + $name + ".yml")' >/dev/null
+          done
+          download() {
+            local id="$1" dir="$2" digest="$3" run="$4"
+            gh api "$repo/actions/artifacts/$id" | jq -e --arg sha "$COMMIT" --arg hash "sha256:$digest" --arg run "$run" '
+              .digest == $hash and .expired == false and .workflow_run.head_sha == $sha and
+              (.workflow_run.id|tostring) == $run' >/dev/null
+            curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/$repo/actions/artifacts/$id/zip" -o "$dir.zip"
+            echo "$digest  $dir.zip" | sha256sum --check --strict
+            unzip -q "$dir.zip" -d "$dir"
+          }
+          download 17301993989 Android ddcb6d72adaf68ee95964a401ddaf07e2e0d4052d7bbd4c63943920502ef5dbc 50469931567
+          download 17302777514 Windows d9ae8f131b67d0fcadf40e7fa057b9a5144028467d0f9267240cee0a6ecf1140 50469942619
+          download 17302981748 macOS 69a04db780e6257b455032ed68a40435ffb15c3778874063ec8c7c19ed16bf0e 50469942619
+          download 17302073464 Linux ab0e4774abfe09450cdac9f4c23dd6e56eebf48e1e9f0d38d30c46be6d9a49b7 50469942619
+          (cd Android && sha256sum --check --strict SHA256SUMS)
+          for os in Windows macOS Linux; do (cd "$os" && sha256sum --check --strict "SHA256SUMS-$os"); done
+          gh attestation verify Android/SHA256SUMS --repo "$GITHUB_REPOSITORY" --source-digest "$COMMIT" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/android.yml"
+          mkdir release
+          files=(
+            Android/al-muslim-v3.0.0.{apk,aab,npm.cdx.json}
+            Windows/Al-Muslim-3.0.0-win-x64.exe
+            Linux/Al-Muslim-3.0.0-linux-x64.{AppImage,deb,rpm}
+            macOS/Al-Muslim-3.0.0-mac-{arm64,x64}.{dmg,zip}
+            Windows/desktop-Windows.npm.cdx.json Linux/desktop-Linux.npm.cdx.json macOS/desktop-macOS.npm.cdx.json
+          )
+          for file in "${files[@]}"; do
+            test -s "$file" && test ! -L "$file" || exit 1
+            cp -- "$file" release/
+          done
+          for sbom in release/*.cdx.json; do
+            jq -e '.bomFormat=="CycloneDX" and .metadata.component.version=="3.0.0" and (.components|length)>0' "$sbom" >/dev/null
+          done
+          (cd release && sha256sum -- * > SHA256SUMS && sha256sum --check --strict SHA256SUMS)
+      - name: Attest the assembled files and their combined manifest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+          create-storage-record: false
+      - name: Attach verified files to the owner's draft and tag the tested commit
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          endpoint="$repo/releases/$DRAFT"
+          for file in *; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            metadata="$(gh api "$endpoint")"
+            jq -e --arg sha "$COMMIT" '.draft and .tag_name=="v3.0.0" and .target_commitish==$sha' <<< "$metadata" >/dev/null
+            asset="$(jq -c --arg file "$file" '.assets[] | select(.name==$file)' <<< "$metadata")"
+            if [[ -z "$asset" ]]; then
+              asset="$(curl --fail-with-body --silent --show-error --proto '=https' \
+                -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
+                --data-binary "@$file" "https://uploads.github.com/$endpoint/assets?name=$file")"
+            fi
+            jq -e --arg digest "$digest" --arg file "$file" \
+              '.name==$file and .digest==$digest and .state=="uploaded"' <<< "$asset" >/dev/null
+            echo "$digest  $file"
+          done
+          gh api "$endpoint" | jq -e '.draft and (.assets|length)==15' >/dev/null
+          if ! gh api "$repo/git/ref/tags/v3.0.0" >/dev/null 2>&1; then
+            gh api -X POST "$repo/git/refs" -f ref=refs/tags/v3.0.0 -f sha="$COMMIT" >/dev/null
+          fi
+          gh api "$repo/git/ref/tags/v3.0.0" | jq -e --arg sha "$COMMIT" '.object.sha == $sha'
