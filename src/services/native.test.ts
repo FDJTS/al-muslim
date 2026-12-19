@@ -53,7 +53,7 @@ describe('release safeguards', () => {
         // Local calls are resolved at the caller's commit and must opt into workflow_call.
         if (ref === './.github/workflows/ci.yml' || ref === './.github/workflows/desktop.yml') {
           expect(filename).toBe('android.yml');
-          expect(file(ref)).toMatch(/^  workflow_call:/m);
+          expect(file(ref)).toMatch(/^ {2}workflow_call:/m);
         } else {
           expect(ref).toMatch(/@[a-f0-9]{40}$/);
         }
